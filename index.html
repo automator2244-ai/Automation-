@@ -34,10 +34,10 @@
  * axes: paper/grotesk/green+tangerine · posture: full-palette (field: pine for the hero, the form and the footer · signal: tangerine on the one primary control, tags and numerals · seal: the brand green on checks and the chat) · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: R, two colours and two dark bands; the tangerine stays on controls, tags and numerals and never floods a surface */
 /* Hallmark · dropped curtain, cursorDot, cursorOutline, heroCanvas, progressBar, scrollIndicator, row1, howPath, n · the curtain, custom cursor, particle canvas, progress bar, scroll cue, logo marquee, line drawing and noise filter are decoration the gates refuse (29, 66, craft motion rules) */
-/* Hallmark · dropped fillout.svg, caldotcom.svg · both are wordmarks illegible at 28px beside their own names; a lettermark stands in */
 /* Hallmark · copy rewritten with the owner's consent: one voice (Bnaya in the first person, the reader as "you" plural), one name for the offer (פגישת אפיון), the 23:47 line promoted to the headline */
 /* Hallmark · reworded "תפסיקו לבזבז זמן על משימות ידניות", "מה אנחנו בונים בשבילכם?", "אינטגרציות מתקדמות", "סוכן חכם שעובד בשבילך 24/7", "למה לעבוד איתי?", "פתרונות חכמים, לא מסובכים", "ידע שנשאר איתכם", "שקיפות מלאה בתמחור", "בניית הפתרון", "מעקב ותמיכה", "מה אומרים עלינו?", "פגישת אפיון ללא עלות", "2025", "0552716456" · the owner asked for a copy pass: one voice, one name for the offer, heads that say what the section shows, the stale year and the phone format fixed */
 /* Hallmark · dismissed 3 · the six services carry a line icon inline with the heading, no tile, no coin; the columns are text items, not icon cards */
+/* Hallmark · dropped mailto:EZ.Path.AI@outlook.co.il · the owner moved to Bnaya@ezpath-ai.com, which replaces it in the footer */
 /* Hallmark · dropped counter, 30, חדש · the counted figure was never measured and the new tag never dated; the counter's question now heads the pain section and the form's free-text field */
 /* Hallmark · reworded "ניהול לידים חכם", "תיאום פגישות אוטומטי", "למי זה מתאים?", "שותף לדרך, לא רק ספק", "איך זה עובד?" · the research pass: heads that say what the section shows, the stock adjectives cut */
 /* Hallmark · answered F18 · the one slot holds the WhatsApp conversation built in markup; a real capture replaces that markup by hand, no loader script needed */
@@ -193,8 +193,8 @@ button,input,select,textarea{font:inherit}
 .hero__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-md) var(--space-xl);margin-top:var(--space-xl)}
 .terms{margin-top:var(--space-md);font-size:var(--text-sm);color:var(--color-field-muted);max-width:52ch}
 .hero__meta{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-md) var(--space-2xl);margin-top:var(--space-xl);padding-top:var(--space-lg);border-top:1px solid var(--color-field-rule)}
-.byline{display:flex;align-items:center;gap:var(--space-sm);color:var(--color-field-muted)}
-.byline img{inline-size:44px;block-size:44px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.byline{display:flex;align-items:center;gap:var(--space-sm);margin-top:var(--space-lg);color:var(--color-field-muted)}
+.byline img{inline-size:48px;block-size:48px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid var(--color-field-rule)}
 .proof{display:flex;align-items:center;gap:var(--space-sm);min-height:44px;color:var(--color-field-ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:0.25em}
 .proof:hover{color:var(--color-accent)}
 .proof:active{opacity:0.8}
@@ -509,6 +509,10 @@ button,input,select,textarea{font:inherit}
     <div class="hero__text">
       <h1>ליד כתב לכם ב-23:47.<br>הוא קיבל תשובה תוך&nbsp;4&nbsp;שניות.</h1>
       <p class="lead">אני בונה לעסקים קטנים ובינוניים סוכני AI ואוטומציות שעונים ללקוחות, קובעים תורים ומעדכנים את המערכות, גם כשאתם לא ליד הטלפון.</p>
+      <p class="byline">
+        <img src="bnaya.jpg" alt="בניה, מייסד EZ.Path.AI" width="500" height="500" fetchpriority="high">
+        <span>בניה, מייסד EZ.Path.AI</span>
+      </p>
       <div class="hero__actions">
         <a href="#form" class="btn">קבעו פגישת אפיון חינם</a>
         <a href="https://wa.me/972552716456?text=אהלן%20בניה%0Aאשמח%20לשמוע%20עוד%20פרטים" class="text-link" target="_blank" rel="noopener">או כתבו לי בוואטסאפ</a>
@@ -544,10 +548,6 @@ button,input,select,textarea{font:inherit}
       </div>
     </figure>
     <div class="hero__meta">
-      <p class="byline">
-        <img src="bnaya.jpg" alt="בניה, מייסד EZ.Path.AI" width="500" height="500" fetchpriority="high">
-        <span>בניה, מייסד EZ.Path.AI</span>
-      </p>
       <a class="proof" href="#testimonials">
         <span class="proof__logos" aria-hidden="true">
           <img src="assets/logos/clients/alon-harmonica.png" alt="" width="36" height="36">
@@ -555,7 +555,7 @@ button,input,select,textarea{font:inherit}
           <img src="assets/logos/clients/dj-opa.jpg" alt="" width="36" height="36">
           <img src="assets/logos/clients/reim.png" alt="" width="36" height="36">
         </span>
-        <span>ארבעה לקוחות מספרים בווידאו</span>
+        <span>שמעו מה הלקוחות מספרים</span>
       </a>
     </div>
   </div>
@@ -656,8 +656,8 @@ button,input,select,textarea{font:inherit}
           <dt>יומן וטפסים</dt>
           <dd>
             <span><img src="assets/logos/googlecalendar.svg" alt="" width="22" height="22" loading="lazy">Google Calendar</span>
-            <span>Cal.com</span>
-            <span>Fillout</span>
+            <span><img src="assets/logos/cal.png" alt="" width="22" height="22" loading="lazy">Cal.com</span>
+            <span><img src="assets/logos/fillout-icon.svg" alt="" width="22" height="22" loading="lazy">Fillout</span>
           </dd>
         </div>
         <div>
@@ -671,7 +671,7 @@ button,input,select,textarea{font:inherit}
           <dt>AI ודוחות</dt>
           <dd>
             <span><img src="assets/logos/openai.png" alt="" width="22" height="22" loading="lazy">ChatGPT</span>
-            <span><img src="assets/logos/claude.svg" alt="" width="22" height="22" loading="lazy">Claude AI</span>
+            <span><img src="assets/logos/claude.svg" alt="" width="22" height="22" loading="lazy">Claude Code</span>
             <span><img src="assets/logos/lovable.png" alt="" width="22" height="22" loading="lazy">Lovable</span>
             <span><img src="assets/logos/looker.svg" alt="" width="22" height="22" loading="lazy">Looker Studio</span>
           </dd>
@@ -685,7 +685,7 @@ button,input,select,textarea{font:inherit}
 <section class="voices" id="testimonials">
   <div class="container">
     <div class="head head--stack">
-      <h2>ארבעה לקוחות, במילים שלהם</h2>
+      <h2>מה הלקוחות מספרים</h2>
     </div>
     <!-- הוספת סרטון: להעתיק בלוק li אחד ולעדכן קבצים, אורך (data-duration), שם, תפקיד ולוגו. אין צורך לגעת בסקריפט. -->
     <ul class="voices__list" id="tcarousel" aria-label="סרטוני המלצות" tabindex="0">
@@ -889,7 +889,7 @@ button,input,select,textarea{font:inherit}
     <p class="footer__mark">EZ.Path.AI</p>
     <dl class="footer__contact">
       <div><dt>טלפון</dt><dd><a href="tel:0552716456" dir="ltr">055-271-6456</a></dd></div>
-      <div><dt>מייל</dt><dd><!--email_off--><a href="mailto:EZ.Path.AI@outlook.co.il">EZ.Path.AI@outlook.co.il</a><!--/email_off--></dd></div>
+      <div><dt>מייל</dt><dd><!--email_off--><a href="mailto:Bnaya@ezpath-ai.com">Bnaya@ezpath-ai.com</a><!--/email_off--></dd></div>
       <div><dt>וואטסאפ</dt><dd><a href="https://wa.me/972552716456?text=אהלן%20בניה%0Aאשמח%20לשמוע%20עוד%20פרטים" target="_blank" rel="noopener">שלחו הודעה</a></dd></div>
     </dl>
     <div class="footer__legal">
