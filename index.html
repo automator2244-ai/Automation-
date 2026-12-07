@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>EZ.Path.AI פתרונות אוטומציה</title>
-<meta name="description" content="EZ.Path.AI: פתרונות אוטומציה עסקית וסוכני AI מותאמים אישית לעסקים קטנים ובינוניים בישראל. פחות עבודה ידנית, יותר לקוחות, ROI ברור מראש.">
+<meta name="description" content="EZ.Path.AI: אוטומציה עסקית וסוכני AI לעסקי שירות. מענה ללקוחות בוואטסאפ גם בלילה, תורים, תזכורות ומעקב לידים שרצים לבד, כדי שיתפנה לכם זמן לעבודה עצמה.">
 <meta property="og:title" content="EZ.Path.AI פתרונות אוטומציה">
-<meta property="og:description" content="פתרונות אוטומציה עסקית וסוכני AI מותאמים אישית לעסקים קטנים ובינוניים בישראל.">
+<meta property="og:description" content="אוטומציה עסקית וסוכני AI לעסקי שירות: פחות אדמיניסטרציה ואיבוד לידים, יותר סדר ויותר זמן לפיתוח העסק.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ezpath-ai.com/">
 <link rel="canonical" href="https://ezpath-ai.com/">
@@ -311,6 +311,7 @@ button,input,select,textarea{font:inherit}
 .pain__list{list-style:none}
 .pain__list li{padding-block:var(--space-md);border-top:1px solid var(--color-rule-warm);font-size:var(--text-lg);line-height:1.45;text-wrap:pretty}
 .pain__list li:last-child{border-bottom:1px solid var(--color-rule-warm)}
+.pain__who{margin-top:var(--space-lg);color:var(--color-ink-2);text-wrap:pretty}
 .pain__close{margin-top:var(--space-lg);font-weight:700;text-wrap:pretty}
 .pain__close a{color:var(--color-ink);white-space:nowrap;text-decoration-thickness:1px;text-underline-offset:0.2em}
 .pain__close a:hover{text-decoration-thickness:2px}
@@ -334,7 +335,9 @@ button,input,select,textarea{font:inherit}
 .about__photo{grid-column:1 / span 5;margin:0}
 .about__photo img{inline-size:100%;max-inline-size:500px;aspect-ratio:1;object-fit:cover;border-radius:var(--radius-card)}
 .about__body{grid-column:7 / span 6}
+.about__role{margin-top:var(--space-xs);color:var(--color-ink-2);font-weight:500}
 .about__body .lead{margin-top:var(--space-md)}
+.about__text{margin-top:var(--space-md);color:var(--color-ink-2);text-wrap:pretty}
 .about__list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xl) var(--gap-columns);margin-top:var(--space-2xl)}
 .about__item{padding-top:var(--space-md);border-top:1px solid var(--color-rule)}
 .about__item p{margin-top:var(--space-xs);color:var(--color-ink-2)}
@@ -359,6 +362,7 @@ button,input,select,textarea{font:inherit}
 .faq summary:hover{color:var(--color-ink-2)}
 .faq summary:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .faq details p{max-width:62ch;padding-block-end:var(--space-lg);color:var(--color-ink-2)}
+.faq details p:not(:last-child){padding-block-end:var(--space-sm)}
 
 /* ============ FORM (pine band) ============ */
 .contact{padding-block:var(--section-gap-s)}
@@ -508,7 +512,7 @@ button,input,select,textarea{font:inherit}
   <div class="container hero__grid">
     <div class="hero__text">
       <h1>ליד כתב לכם ב-23:47.<br>הוא קיבל תשובה תוך&nbsp;4&nbsp;שניות.</h1>
-      <p class="lead">אני בונה לעסקים קטנים ובינוניים סוכני AI ואוטומציות שעונים ללקוחות, קובעים תורים ומעדכנים את המערכות, גם כשאתם לא ליד הטלפון.</p>
+      <p class="lead">אני בונה לעסקי שירות סוכני AI ואוטומציות שעונים ללקוחות, קובעים תורים ומעדכנים את המערכות, גם כשאתם לא ליד הטלפון.</p>
       <p class="byline">
         <img src="bnaya.jpg" alt="בניה, מייסד EZ.Path.AI" width="500" height="500" fetchpriority="high">
         <span>בניה, מייסד EZ.Path.AI</span>
@@ -570,9 +574,10 @@ button,input,select,textarea{font:inherit}
         <li>כל פנייה מחכה שמישהו יתפנה לענות לה.</li>
         <li>לקוחות הולכים לאיבוד, כי לא חוזרים אליהם מספיק מהר.</li>
         <li>אותם פרטים מוקלדים שוב ושוב: בוואטסאפ, בגיליון וב-CRM.</li>
-        <li>יש לידים, אבל אין זמן לטפל בהם.</li>
+        <li>תורים, תזכורות ומעקב אחרי לידים אוכלים את הזמן של העבודה עצמה.</li>
         <li>רוצים לגדול, בלי לגייס עוד עובדים.</li>
       </ul>
+      <p class="pain__who">זה מתאים במיוחד לעסקי שירות שהפניות מגיעות אליהם בוואטסאפ ובטלפון: מרפאות שיניים ואסתטיקה, סטודיו לספורט, חברות ניקיון וסיעוד, הסעות, ומי שמעביר סדנאות, הרצאות או שיעורים. וגם לעמותות ולארגונים חברתיים.</p>
       <p class="pain__close">אם אחד מאלה קורה אצלכם, זה בדיוק מה שבודקים בפגישת האפיון. <a href="#form">לקביעת פגישה</a></p>
     </div>
   </div>
@@ -603,11 +608,11 @@ button,input,select,textarea{font:inherit}
     <ul class="svc-list">
       <li>
         <div class="svc-title"><svg class="ico-line" aria-hidden="true"><use href="#i-chat"/></svg><h3>אוטומציות וואטסאפ</h3><span class="tag">הכי מבוקש</span></div>
-        <p>לקוח כותב בוואטסאפ ומקבל תשובה מיד, והשיחה נרשמת ב-CRM בלי שמישהו יעתיק אותה.</p>
+        <p>לקוח שכותב בוואטסאפ מקבל תשובה מיד, וממשיך במסלול שמתאים לו: הצעת מחיר, קביעת תור או מעקב. הכל נרשם ב-CRM בלי שמישהו יעתיק.</p>
       </li>
       <li>
         <div class="svc-title"><svg class="ico-line" aria-hidden="true"><use href="#i-leads"/></svg><h3>ניהול לידים</h3></div>
-        <p>ליד מהאתר, מפייסבוק או מוואטסאפ נרשם לבד במקום אחד, ומגיע למי שצריך לטפל בו.</p>
+        <p>ליד מהאתר, מפייסבוק או מוואטסאפ נרשם לבד במקום אחד ומגיע למי שצריך לטפל בו. משם הוא ממשיך בתהליך מסודר, עד שהוא הופך ללקוח.</p>
       </li>
       <li>
         <div class="svc-title"><svg class="ico-line" aria-hidden="true"><use href="#i-calendar"/></svg><h3>תיאום פגישות</h3></div>
@@ -619,11 +624,11 @@ button,input,select,textarea{font:inherit}
       </li>
       <li>
         <div class="svc-title"><svg class="ico-line" aria-hidden="true"><use href="#i-chart"/></svg><h3>דשבורד לניהול העסק</h3></div>
-        <p>הכנסות, לידים ומשימות במסך אחד שמתעדכן לבד. בלי לבנות דוח בסוף החודש.</p>
+        <p>הכנסות, לידים ומשימות במסך אחד שמתעדכן לבד, עם תובנות AI שמראות מה דורש תשומת לב. בלי לבנות דוח בסוף החודש.</p>
       </li>
       <li>
         <div class="svc-title"><svg class="ico-line" aria-hidden="true"><use href="#i-link"/></svg><h3>חיבור בין מערכות</h3></div>
-        <p>פרט שמוקלד פעם אחת עובר לבד לכל מערכת שצריכה אותו.</p>
+        <p>פרט שמוקלד פעם אחת עובר לבד לכל מערכת שצריכה אותו, והדוחות מתעדכנים בזמן אמת.</p>
       </li>
     </ul>
 
@@ -745,23 +750,25 @@ button,input,select,textarea{font:inherit}
     </figure>
     <div class="about__body">
       <h2>נעים מאוד, אני בניה</h2>
-      <p class="lead">יועץ אוטומציה עסקית, בונה סוכני AI ומומחה Make.com. אני עובד עם עסקים קטנים ובינוניים בישראל, וככה זה נראה:</p>
+      <p class="about__role">מייסד EZ.Path.AI. יועץ אוטומציה עסקית ובונה סוכני AI.</p>
+      <p class="lead">הבינה המלאכותית פתחה לעסקים עולם שלם של אפשרויות. להפוך אותה לכלי שעובד בשבילכם ביום יום, זה כבר סיפור אחר. בדיוק שם אני נכנס.</p>
+      <p class="about__text">ב-EZ.Path.AI אני לומד לעומק איך העסק שלכם עובד, ובונה את הפתרון שמתאים לו: מאוטומציה אחת ועד מערכת שלמה. התוצאה היא עבודה מסודרת יותר עם פחות טעויות, וזמן שמתפנה לעבודה המקצועית, לפיתוח העסק ולחיים שמחוץ לו.</p>
       <div class="about__list">
         <div class="about__item">
-          <h3>אחרי ההשקה אני עדיין כאן</h3>
-          <p>אני לא בונה, שולח חשבונית ונעלם. אני זמין לתמיכה, לשדרוגים ולהתאמות כשהעסק גדל.</p>
+          <h3>קודם מקשיב, אחר כך בונה</h3>
+          <p>לפני שבונים משהו, אני לומד איך נראה אצלכם יום עבודה ומה באמת מעכב אתכם.</p>
         </div>
         <div class="about__item">
-          <h3>אם פשוט מספיק, תקבלו פשוט</h3>
-          <p>לפעמים אוטומציה אחת קטנה פותרת את רוב הבעיה, ואין סיבה לבנות יותר מזה.</p>
+          <h3>בלי סיבוכים</h3>
+          <p>מערכות פשוטות שתוכלו להפעיל לבד או עם הצוות, עם הדרכה אישית וסרטוני הדרכה. אם אוטומציה אחת קטנה פותרת את הבעיה, זה מה שתקבלו.</p>
         </div>
         <div class="about__item">
-          <h3>תוכלו לשנות לבד</h3>
-          <p>הדרכה אישית וסרטוני הדרכה, כדי שתבינו את המערכת ותוכלו לשנות בה דברים בעצמכם.</p>
+          <h3>איתכם גם אחרי ההשקה</h3>
+          <p>העלייה לאוויר היא לא הסוף. אני מוודא שהכל עובד כמו שצריך, ונשאר זמין לכל תקלה, שאלה או שדרוג.</p>
         </div>
         <div class="about__item">
-          <h3>המחיר ידוע לפני שמתחילים</h3>
-          <p>אתם יודעים בדיוק על מה אתם משלמים, בלי הפתעות. יש פתרונות מדורגים לכל תקציב.</p>
+          <h3>אומר לכם את האמת</h3>
+          <p>אני לוקח פרויקט רק אם יש ערך אמיתי באוטומציה שלו. לא אגבה כסף על משהו שאני לא מאמין בו.</p>
         </div>
       </div>
     </div>
@@ -803,10 +810,19 @@ button,input,select,textarea{font:inherit}
       <details>
         <summary>כמה זה עולה?</summary>
         <p>בפגישת האפיון נבין מה צריך, ותקבלו מחיר לפני שמתחילים לבנות. יש פתרונות מדורגים לכל תקציב, ואין הפתעות בדרך.</p>
+        <p>חשוב לדעת: חלק מהכלים, כמו Make או WhatsApp API, גובים מנוי משלהם. המחיר שלהם לא תלוי בי ויכול להשתנות, ולכן אני מפרט אותו בהצעת המחיר מראש.</p>
       </details>
       <details>
         <summary>אתה עובד לבד. מה קורה אם לא תהיה זמין?</summary>
         <p>אתם מקבלים הדרכה אישית וסרטוני הדרכה, כך שאפשר לשנות דברים בלי לחכות לי. ואחרי ההשקה אני זמין לשאלות, לתיקונים ולשיפורים.</p>
+      </details>
+      <details>
+        <summary>אני לא מבין כלום ב-AI. זה בשבילי?</summary>
+        <p>בדיוק בשבילכם. לא צריך להבין בטכנולוגיה כדי ליהנות ממנה. אתם מספרים איך העסק עובד, אני בונה, ומסביר בשפה פשוטה מה קורה ואיך משתמשים בזה.</p>
+      </details>
+      <details>
+        <summary>כבר ניסיתי לבנות אוטומציה לבד ונתקעתי. מה עכשיו?</summary>
+        <p>זה קורה להרבה בעלי עסקים. ברוב המקרים לא מתחילים מאפס: אני עובר על מה שכבר בניתם, מתקן את מה שנתקע ומשלים את מה שחסר.</p>
       </details>
       <details>
         <summary>צריך להחליף מערכות?</summary>
@@ -819,6 +835,10 @@ button,input,select,textarea{font:inherit}
       <details>
         <summary>מה קורה בפגישת האפיון?</summary>
         <p>מכירים את העסק, עוברים על התהליכים ומזהים איפה הכי כואב. משם מתכננים פתרון, ותקבלו מחיר לפני שמתחילים לבנות.</p>
+      </details>
+      <details>
+        <summary>מה קורה אחרי שהמערכת עולה?</summary>
+        <p>אני מוודא שהכל עובד ונשאר זמין לתיקונים ולשאלות. מי שרוצה שקט יכול לבחור גם בליווי חודשי, שבו אני דואג שהמערכת ממשיכה לעבוד ומשפר אותה לפי הצורך.</p>
       </details>
     </div>
   </div>
