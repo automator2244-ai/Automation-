@@ -482,3 +482,277 @@ input:focus {
   height: 20px;
   flex-shrink: 0;
 }
+
+/* ===================== legal-grade signing UI ===================== */
+.sign-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.stepper {
+  list-style: none;
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+}
+.stepper li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px 4px 12px;
+}
+.stepper .num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  background: var(--line);
+  color: var(--muted);
+}
+.stepper li.active {
+  border-color: var(--green-500);
+  color: var(--green-700);
+}
+.stepper li.active .num {
+  background: var(--gradient);
+  color: #fff;
+}
+.stepper li.done {
+  color: var(--green-700);
+  background: var(--green-50);
+  border-color: var(--green-200);
+}
+.stepper li.done .num {
+  background: var(--green-500);
+  color: #fff;
+}
+
+.verified-badge {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--green-50);
+  border: 1px solid var(--green-200);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.verified-badge .dot {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--gradient);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+}
+.consent-text {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.legal-footnote {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 22px;
+  line-height: 1.7;
+}
+
+.sheet-icon {
+  text-align: center;
+  font-size: 34px;
+  margin-bottom: 4px;
+}
+.otp-input {
+  width: 100%;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 12px;
+  padding: 12px 8px;
+  border: 2px solid var(--green-200);
+  border-radius: 14px;
+  background: var(--green-50);
+  color: var(--green-700);
+  font-family: inherit;
+}
+.otp-input:focus {
+  outline: none;
+  border-color: var(--green-500);
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.15);
+}
+
+.success-mark {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--gradient);
+  color: #fff;
+  font-size: 34px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 28px rgba(34, 197, 94, 0.35);
+}
+.evidence-box {
+  text-align: start;
+  background: var(--green-50);
+  border: 1px solid var(--green-200);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+.evidence-box > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.evidence-box code {
+  font-size: 12px;
+  word-break: break-all;
+}
+
+/* ---- /verify ---- */
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 16px;
+  border: 2px dashed var(--green-200);
+  border-radius: var(--radius);
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  text-align: center;
+}
+.dropzone:hover {
+  border-color: var(--green-500);
+  background: var(--green-50);
+}
+.result-card {
+  margin-top: 16px;
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.result-card h2 {
+  margin-bottom: 6px;
+}
+.result-card p {
+  color: var(--muted);
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+.result-card.ok {
+  border-color: var(--green-200);
+  background: linear-gradient(180deg, var(--green-50), #fff 60%);
+}
+.result-card.ok h2 {
+  color: var(--green-700);
+}
+.result-card.warn {
+  border-color: #fde68a;
+  background: linear-gradient(180deg, #fffbeb, #fff 60%);
+}
+.result-card dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  font-size: 14px;
+}
+.result-card dt {
+  color: var(--muted);
+}
+.result-card dd {
+  font-weight: 600;
+  word-break: break-word;
+}
+.hash {
+  font-size: 12px;
+  word-break: break-all;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 8px;
+  display: inline-block;
+  font-weight: 400;
+}
+
+/* ---- admin evidence timeline ---- */
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-inline-start: 2px solid var(--green-200);
+}
+.timeline li {
+  position: relative;
+  padding: 6px 16px 10px 0;
+  display: grid;
+  grid-template-columns: 150px 1fr auto;
+  gap: 10px;
+  font-size: 14px;
+  align-items: baseline;
+}
+.timeline li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -7px;
+  top: 12px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--green-500);
+}
+.timeline li.ev-signed::before,
+.timeline li.ev-otp_verified::before {
+  background: var(--green-500);
+}
+.timeline li.ev-otp_failed::before,
+.timeline li.ev-email_failed::before,
+.timeline li.ev-integrity_failed::before {
+  border-color: var(--danger);
+}
+.timeline .when {
+  color: var(--muted);
+  font-size: 13px;
+}
+.timeline .ip {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .timeline li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .stepper li {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+}

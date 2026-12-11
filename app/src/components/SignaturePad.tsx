@@ -4,12 +4,13 @@ import type { SignMethod } from "../../shared/types";
 interface Props {
   onDone: (dataUrl: string, method: SignMethod, name?: string) => void;
   onCancel: () => void;
+  initialName?: string; // pre-fills the "typed name" option (e.g. verified full name)
 }
 
 // Draw is the default; typed name is the fallback.
-export default function SignaturePad({ onDone, onCancel }: Props) {
+export default function SignaturePad({ onDone, onCancel, initialName = "" }: Props) {
   const [tab, setTab] = useState<SignMethod>("draw");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const hasDrawnRef = useRef(false);

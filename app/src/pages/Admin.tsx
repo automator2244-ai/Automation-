@@ -104,7 +104,7 @@ export default function Admin() {
                   <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
                     <span className={`pill ${q.status}`}>{STATUS_LABEL[q.status]}</span>{" "}
                     {new Date(q.createdAt).toLocaleDateString("he-IL")}
-                    {q.signerEmail ? ` · ${q.signerEmail}` : ""}
+                    {q.signerName ? ` · ${q.signerName}` : q.signerEmail ? ` · ${q.signerEmail}` : ""}
                   </div>
                 </div>
                 <div className="row-actions">

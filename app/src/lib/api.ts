@@ -6,6 +6,12 @@ import type {
   SubmitSignaturePayload,
   SubmitSignatureResult,
   SignatureField,
+  SendOtpPayload,
+  SendOtpResult,
+  VerifyOtpPayload,
+  VerifyOtpResult,
+  VerifyDocumentResult,
+  AuditEvent,
 } from "../../shared/types";
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
@@ -96,6 +102,9 @@ export interface QuoteDetail {
   field: SignatureField;
   createdAt: string;
   viewedAt: string | null;
+  originalSha256: string | null;
+  adminSignedAt: string | null;
+  events: AuditEvent[];
   signUrl: string;
   fileUrl: string;
   signature: {
@@ -106,6 +115,11 @@ export interface QuoteDetail {
     signerIp: string | null;
     userAgent: string | null;
     clientWantsCopy: boolean;
+    emailVerifiedAt: string | null;
+    verificationMethod: string | null;
+    consentText: string | null;
+    originalSha256: string | null;
+    signedSha256: string | null;
     signedPdfUrl: string | null;
   } | null;
 }
@@ -123,20 +137,34 @@ export async function getPublicQuote(token: string): Promise<PublicQuote> {
   return req<PublicQuote>(`/api/s?token=${encodeURIComponent(token)}`);
 }
 
-export async function submitSignature(
-  payload: SubmitSignaturePayload,
-): Promise<SubmitSignatureResult> {
-  return req<SubmitSignatureResult>("/api/sign", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+export function submitSignature(payload: SubmitSignaturePayload): Promise<SubmitSignatureResult> {
+  return postJson<SubmitSignatureResult>("/api/sign", payload);
 }
 
-export async function sendCopy(token: string, email: string): Promise<void> {
-  await req<{ ok: true }>("/api/send-copy", {
+// ---- identity verification (one-time email code) ----
+const postJson = <T>(url: string, body: unknown) =>
+  req<T>(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token, email }),
+    body: JSON.stringify(body),
   });
+
+export function sendOtp(payload: SendOtpPayload): Promise<SendOtpResult> {
+  return postJson<SendOtpResult>("/api/otp/send", payload);
+}
+
+export function verifyOtp(payload: VerifyOtpPayload): Promise<VerifyOtpResult> {
+  return postJson<VerifyOtpResult>("/api/otp/verify", payload);
+}
+
+// ---- public authenticity check ----
+export function verifyDocument(q: { hash?: string; id?: string }): Promise<VerifyDocumentResult> {
+  const qs = q.hash ? `hash=${encodeURIComponent(q.hash)}` : `id=${encodeURIComponent(q.id ?? "")}`;
+  return req<VerifyDocumentResult>(`/api/verify?${qs}`);
+}
+
+// SHA-256 of a file, computed locally in the browser (the file is never uploaded).
+export async function sha256OfFile(file: File): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
