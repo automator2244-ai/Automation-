@@ -23,12 +23,14 @@ export interface QuoteSummary {
   viewedAt: string | null;
   signedAt: string | null;
   signerEmail: string | null;
+  signerName: string | null;
   signUrl: string; // full public link
 }
 
 // What the public signing page needs to render a quote (no sensitive fields).
 export interface PublicQuote {
   token: string;
+  documentId: string;
   title: string;
   fileType: FileType;
   fileUrl: string; // served through the Worker
@@ -37,6 +39,10 @@ export interface PublicQuote {
   adminField: SignatureField | null;
   adminSignatureUrl: string | null;
   status: QuoteStatus;
+  // Exact legal wording the signer agrees to (served by the server so the
+  // text shown == the text recorded).
+  consentText: string;
+  consentVersion: string;
 }
 
 export interface CreateQuoteResult {
@@ -45,21 +51,70 @@ export interface CreateQuoteResult {
   signUrl: string;
 }
 
+// ---- identity verification (email one-time code) ----
+export interface SendOtpPayload {
+  token: string;
+  email: string;
+  name: string;
+}
+
+export interface SendOtpResult {
+  ok: true;
+  verificationId: string;
+  maskedEmail: string;
+  expiresAt: string;
+  resendAfterSeconds: number;
+  devCode?: string; // local development only (DEV_MODE)
+}
+
+export interface VerifyOtpPayload {
+  token: string;
+  verificationId: string;
+  code: string;
+}
+
+export interface VerifyOtpResult {
+  ok: true;
+  verifyToken: string;
+}
+
+// ---- signing ----
 export interface SubmitSignaturePayload {
   token: string;
-  signerEmail?: string; // optional — collected only after signing, if at all
-  signerName?: string;
+  verifyToken: string; // proof of email verification (identity)
   method: SignMethod;
   signatureDataUrl: string; // PNG data URL of the signature image
   consent: boolean;
+  consentVersion: string;
 }
 
 export interface SubmitSignatureResult {
   ok: true;
   signedAt: string;
+  documentId: string;
+  emailedTo: string; // masked
 }
 
-export interface SendCopyPayload {
-  token: string;
-  email: string;
+// ---- public authenticity check ----
+export interface VerifyDocumentResult {
+  found: boolean;
+  matchedBy?: "hash" | "id";
+  documentId?: string;
+  title?: string;
+  status?: QuoteStatus;
+  signerName?: string | null;
+  signerEmailMasked?: string | null;
+  signedAt?: string | null;
+  emailVerified?: boolean;
+  signedSha256?: string | null;
+  originalSha256?: string | null;
+}
+
+// ---- admin evidence view ----
+export interface AuditEvent {
+  event: string;
+  at: string;
+  ip: string | null;
+  userAgent: string | null;
+  detail: string | null;
 }
