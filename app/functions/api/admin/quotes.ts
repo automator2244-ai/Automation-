@@ -4,15 +4,16 @@
 import type { Env } from "../../lib/util";
 import { json, apiError, uuid, randomToken, nowIso, baseUrl, dataUrlToBytes } from "../../lib/util";
 import type { QuoteRow } from "../../lib/db";
+import { clientMeta, logEvent, sha256Hex } from "../../lib/evidence";
 import type { QuoteSummary, SignatureField, FileType, CreateQuoteResult } from "../../../shared/types";
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const { results } = await env.DB.prepare(
-    `SELECT q.*, s.signer_email AS s_email, s.signed_at AS s_at
+    `SELECT q.*, s.signer_email AS s_email, s.signer_name AS s_name, s.signed_at AS s_at
      FROM quotes q
      LEFT JOIN signatures s ON s.quote_id = q.id
      ORDER BY q.created_at DESC`,
-  ).all<QuoteRow & { s_email: string | null; s_at: string | null }>();
+  ).all<QuoteRow & { s_email: string | null; s_name: string | null; s_at: string | null }>();
 
   const base = baseUrl(env, request);
   const summaries: QuoteSummary[] = (results ?? []).map((q) => ({
@@ -25,6 +26,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
     viewedAt: q.viewed_at,
     signedAt: q.s_at,
     signerEmail: q.s_email,
+    signerName: q.s_name,
     signUrl: `${base}/s/${q.token}`,
   }));
   return json({ quotes: summaries });
@@ -76,10 +78,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
 
   const id = uuid();
   const token = randomToken();
+  const createdAt = nowIso();
   const ext = fileType === "pdf" ? "pdf" : (file.type.split("/")[1] || "png");
   const fileKey = `quotes/${id}/original.${ext}`;
 
-  await env.FILES.put(fileKey, await file.arrayBuffer(), {
+  if (file.size > 20 * 1024 * 1024) return apiError("הקובץ גדול מדי (עד 20MB)");
+  const fileBytes = new Uint8Array(await file.arrayBuffer());
+  // Digital fingerprint of the original, re-checked at signing time.
+  const originalSha256 = await sha256Hex(fileBytes);
+  await env.FILES.put(fileKey, fileBytes, {
     httpMetadata: { contentType: file.type },
   });
 
@@ -95,8 +102,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     `INSERT INTO quotes
       (id, token, title, file_key, file_type, sig_page, sig_x, sig_y, sig_w, sig_h,
        admin_sig_page, admin_sig_x, admin_sig_y, admin_sig_w, admin_sig_h, admin_signature_key, admin_sig_method,
-       status, notify_email, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)`,
+       status, notify_email, created_at, original_sha256, admin_signed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -117,9 +124,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
       adminSignatureKey,
       adminSignatureKey ? adminMethod || "draw" : null,
       env.NOTIFY_EMAIL,
-      nowIso(),
+      createdAt,
+      originalSha256,
+      adminSignatureKey ? createdAt : null,
     )
     .run();
+
+  const meta = clientMeta(request);
+  await logEvent(env, id, "created", meta, undefined, createdAt);
+  if (adminSignatureKey) await logEvent(env, id, "admin_signed", meta, undefined, createdAt);
 
   const result: CreateQuoteResult = {
     id,

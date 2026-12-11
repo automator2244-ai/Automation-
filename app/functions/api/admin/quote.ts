@@ -3,6 +3,7 @@
 import type { Env } from "../../lib/util";
 import { json, apiError, baseUrl } from "../../lib/util";
 import { getQuoteById, getSignatureByQuoteId } from "../../lib/db";
+import { listEvents } from "../../lib/evidence";
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const id = new URL(request.url).searchParams.get("id");
@@ -13,6 +14,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
 
   const sig = await getSignatureByQuoteId(env, id);
   const base = baseUrl(env, request);
+  const events = await listEvents(env, id);
 
   return json({
     id: quote.id,
@@ -29,6 +31,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
     },
     createdAt: quote.created_at,
     viewedAt: quote.viewed_at,
+    originalSha256: quote.original_sha256,
+    adminSignedAt: quote.admin_signed_at,
+    events,
     signUrl: `${base}/s/${quote.token}`,
     fileUrl: `${base}/api/admin/file?id=${quote.id}&kind=original`,
     signature: sig
@@ -40,6 +45,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
           signerIp: sig.signer_ip,
           userAgent: sig.user_agent,
           clientWantsCopy: !!sig.client_wants_copy,
+          emailVerifiedAt: sig.email_verified_at,
+          verificationMethod: sig.verification_method,
+          consentText: sig.consent_text,
+          originalSha256: sig.original_sha256,
+          signedSha256: sig.signed_sha256,
           signedPdfUrl: sig.signed_pdf_key
             ? `${base}/api/admin/file?id=${quote.id}&kind=signed`
             : null,
@@ -66,8 +76,12 @@ export const onRequestDelete: PagesFunction<Env> = async ({ env, request }) => {
   ].filter((k): k is string => !!k);
   await Promise.all(keys.map((k) => env.FILES.delete(k).catch(() => {})));
 
-  await env.DB.prepare("DELETE FROM signatures WHERE quote_id = ?").bind(id).run();
-  await env.DB.prepare("DELETE FROM quotes WHERE id = ?").bind(id).run();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM signatures WHERE quote_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM audit_events WHERE quote_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM email_verifications WHERE quote_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM quotes WHERE id = ?").bind(id),
+  ]);
 
   return json({ ok: true });
 };
