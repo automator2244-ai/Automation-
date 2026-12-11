@@ -22,6 +22,38 @@ export function sanitize(text: string): string {
     .trim();
 }
 
+// fontkit (used by pdf-lib for custom fonts) inspects the first "strong"
+// character of every string it lays out, and if that is Hebrew it reverses the
+// whole glyph run — digits and Latin included. To keep full control, callers
+// draw a visual-order line as a sequence of runs: pure-Hebrew runs are passed
+// pre-reversed (fontkit flips them back), everything else is passed as-is
+// (fontkit leaves runs without Hebrew letters in LTR order).
+const HEBREW_LETTER = /[֐-׿יִ-ﭏ]/;
+
+export interface VisualRun {
+  text: string; // what to hand to pdf-lib for this run
+  measure: string; // the run in visual order (for width calculation)
+}
+
+export function visualRuns(visual: string): VisualRun[] {
+  const runs: VisualRun[] = [];
+  let cur = "";
+  let curHeb = false;
+  const flush = () => {
+    if (!cur) return;
+    runs.push({ text: curHeb ? cur.split("").reverse().join("") : cur, measure: cur });
+    cur = "";
+  };
+  for (const ch of visual) {
+    const heb = HEBREW_LETTER.test(ch);
+    if (cur && heb !== curHeb) flush();
+    curHeb = heb;
+    cur += ch;
+  }
+  flush();
+  return runs;
+}
+
 // Convert a logical-order string into the visual order to draw left-to-right.
 // `base` is the paragraph direction ("rtl" for Hebrew sentences).
 export function toVisual(text: string, base: "rtl" | "ltr" = "rtl"): string {

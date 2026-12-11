@@ -10,7 +10,7 @@
 // bidi-js for correct Hebrew right-to-left rendering.
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
-import { toVisual, sanitize } from "./rtl";
+import { toVisual, sanitize, visualRuns } from "./rtl";
 import type { PdfFonts } from "./fonts";
 import type { AuditEvent, FileType, SignatureField, SignMethod } from "../../shared/types";
 import { EVENT_LABELS, LEGAL_BASIS } from "../../shared/legal";
@@ -152,15 +152,34 @@ function stampSignature(
   });
 
   const size = clamp(boxH * 0.2, 4.5, 8);
-  const v = toVisual(caption);
-  const w = font.widthOfTextAtSize(v, size);
-  page.drawText(v, {
-    x: boxLeft + (boxW - w) / 2,
+  drawText(page, caption, {
+    center: boxLeft + boxW / 2,
     y: Math.max(boxBottom - size - 1.5, 2),
     size,
     font,
     color: C.stamp,
   });
+}
+
+// Draw a logical-order (possibly Hebrew/mixed) string with correct RTL layout,
+// aligned to a right edge, a left edge or a center point. See visualRuns().
+function drawText(
+  page: PDFPage,
+  text: string,
+  o: { right?: number; left?: number; center?: number; y: number; size: number; font: PDFFont; color: ReturnType<typeof rgb> },
+) {
+  const runs = visualRuns(toVisual(text));
+  const widths = runs.map((r) => o.font.widthOfTextAtSize(r.measure, o.size));
+  const total = widths.reduce((a, b) => a + b, 0);
+  let x = o.right !== undefined ? o.right - total : o.center !== undefined ? o.center - total / 2 : (o.left ?? 0);
+  runs.forEach((r, i) => {
+    page.drawText(r.text, { x, y: o.y, size: o.size, font: o.font, color: o.color });
+    x += widths[i];
+  });
+}
+
+function textWidth(font: PDFFont, text: string, size: number): number {
+  return visualRuns(toVisual(text)).reduce((a, r) => a + font.widthOfTextAtSize(r.measure, size), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -249,8 +268,7 @@ class CertWriter {
 
   // Right-aligned (RTL) text at a given right edge.
   rtl(text: string, right: number, y: number, size: number, font: PDFFont, color = C.ink) {
-    const v = toVisual(text);
-    this.page.drawText(v, { x: right - font.widthOfTextAtSize(v, size), y, size, font, color });
+    drawText(this.page, text, { right, y, size, font, color });
   }
 
   // Wrap logical text to lines that fit maxWidth.
@@ -260,7 +278,7 @@ class CertWriter {
     let cur = "";
     for (const word of words) {
       const next = cur ? `${cur} ${word}` : word;
-      if (font.widthOfTextAtSize(toVisual(next), size) <= maxWidth || !cur) {
+      if (textWidth(font, next, size) <= maxWidth || !cur) {
         cur = next;
       } else {
         lines.push(cur);
@@ -272,8 +290,9 @@ class CertWriter {
     return lines.flatMap((line) => hardBreak(line, font, size, maxWidth));
   }
 
-  section(he: string, en: string) {
-    this.ensure(40);
+  // `keep` = minimum space to keep the start of the section together.
+  section(he: string, en: string, keep = 40) {
+    this.ensure(keep);
     this.y -= 6;
     this.page.drawRectangle({ x: R - 3, y: this.y - 2, width: 3, height: 15, color: C.green500 });
     this.rtl(he, R - 10, this.y, 12.5, this.f.bold);
@@ -466,7 +485,7 @@ function renderCertificate(
   w.section("פרטי המסמך", "Document");
   w.row("שם המסמך", input.title, { strong: true });
   w.row("מזהה מסמך", input.documentId, { mono: true });
-  w.row("טביעת אצבע דיגיטלית של המקור (SHA-256)", input.originalSha256, { mono: true });
+  w.row("טביעת אצבע (SHA-256)", input.originalSha256, { mono: true });
   w.row("מספר עמודים במסמך", `${originalPageCount} (לא כולל תעודה זו)`);
   w.row("נשלח לחתימה ע\"י", input.senderName);
 
@@ -481,20 +500,20 @@ function renderCertificate(
   w.signatureRow("חתימת הלקוח", img.clientImg, `${c.name} · ${fmtIL(c.signedAt)}`);
 
   if (input.admin && img.adminImg) {
-    w.section("חתימת השולח", "Sender signature");
+    w.section("חתימת השולח", "Sender signature", 170);
     w.row("חתם בשם", input.senderName, { strong: true });
     if (input.admin.signedAt) w.row("מועד חתימת השולח", `${fmtIL(input.admin.signedAt)} (שעון ישראל)`);
     w.signatureRow("חתימת השולח", img.adminImg, input.senderName);
   }
 
-  w.section("היסטוריית אירועים (Audit trail)", "Audit trail");
+  w.section("היסטוריית אירועים", "Audit trail", 110);
   w.auditTable(compactEvents(input.events));
 
-  w.section("הצהרת החותם", "Signer consent");
+  w.section("הצהרת החותם", "Signer consent", 120);
   w.paragraphBox(input.consentText);
   w.text(`החותם אישר במפורש את ההצהרה לעיל לפני החתימה. גרסת הצהרה: ${input.consentVersion}`, 8.2);
 
-  w.section("תוקף משפטי ואימות מקוריות", "Legal validity & verification");
+  w.section("תוקף משפטי ואימות מקוריות", "Legal validity & verification", 150);
   w.text(
     `חתימה זו בוצעה באמצעים אלקטרוניים בהתאם ל${LEGAL_BASIS}. זהות החותם אומתה באמצעות קוד חד-פעמי ` +
       "שנשלח לכתובת האימייל שלו, החתימה נוצרה בשליטתו הבלעדית, וכל אירוע נרשם עם חותמת זמן מהשרת. " +
@@ -531,11 +550,11 @@ function compactEvents(events: AuditEvent[]): AuditEvent[] {
 // helpers
 
 function hardBreak(line: string, font: PDFFont, size: number, maxWidth: number): string[] {
-  if (font.widthOfTextAtSize(toVisual(line), size) <= maxWidth) return [line];
+  if (textWidth(font, line, size) <= maxWidth) return [line];
   const out: string[] = [];
   let cur = "";
   for (const ch of line) {
-    if (font.widthOfTextAtSize(toVisual(cur + ch), size) > maxWidth && cur) {
+    if (textWidth(font, cur + ch, size) > maxWidth && cur) {
       out.push(cur);
       cur = ch;
     } else {
