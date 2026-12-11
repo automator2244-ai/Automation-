@@ -24,6 +24,8 @@ export interface QuoteRow {
   notify_email: string;
   created_at: string;
   viewed_at: string | null;
+  original_sha256: string | null;
+  admin_signed_at: string | null;
 }
 
 export interface SignatureRow {
@@ -38,6 +40,27 @@ export interface SignatureRow {
   signer_ip: string | null;
   user_agent: string | null;
   client_wants_copy: number;
+  email_verified_at: string | null;
+  verification_method: string | null;
+  consent_text: string | null;
+  original_sha256: string | null;
+  signed_sha256: string | null;
+}
+
+export interface VerificationRow {
+  id: string;
+  quote_id: string;
+  email: string;
+  signer_name: string;
+  code_hash: string;
+  expires_at: string;
+  attempts: number;
+  verified_at: string | null;
+  verify_token: string | null;
+  used_at: string | null;
+  created_at: string;
+  ip: string | null;
+  user_agent: string | null;
 }
 
 export async function getQuoteByToken(env: Env, token: string): Promise<QuoteRow | null> {

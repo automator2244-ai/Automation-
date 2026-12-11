@@ -3,6 +3,7 @@
 export interface Env {
   DB: D1Database;
   FILES: R2Bucket;
+  ASSETS: Fetcher; // Pages static assets (used to load the PDF fonts)
   RESEND_API_KEY?: string;
   ADMIN_PASSWORD?: string;
   NOTIFY_EMAIL: string;
@@ -64,21 +65,6 @@ export function dataUrlToBytes(dataUrl: string): { bytes: Uint8Array; contentTyp
     return { bytes, contentType };
   }
   return { bytes: new TextEncoder().encode(decodeURIComponent(data)), contentType };
-}
-
-// The email of the authenticated admin, if any.
-// In production Cloudflare Access injects this header after verifying identity.
-// In local dev (DEV_MODE) we treat the request as the configured admin.
-export function adminEmail(env: Env, request: Request): string | null {
-  if (env.DEV_MODE) return firstAdmin(env);
-  const email = request.headers.get("Cf-Access-Authenticated-User-Email");
-  if (!email) return null;
-  const allowed = env.ADMIN_EMAILS.split(",").map((e) => e.trim().toLowerCase());
-  return allowed.includes(email.toLowerCase()) ? email : null;
-}
-
-export function firstAdmin(env: Env): string {
-  return env.ADMIN_EMAILS.split(",")[0]?.trim() || env.NOTIFY_EMAIL;
 }
 
 // Resolve the Resend API key. Prefers the exact RESEND_API_KEY, but also accepts
