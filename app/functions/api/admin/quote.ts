@@ -50,6 +50,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
           consentText: sig.consent_text,
           originalSha256: sig.original_sha256,
           signedSha256: sig.signed_sha256,
+          completed: !!sig.signed_pdf_key,
+          deliveredAt: sig.delivered_at,
           signedPdfUrl: sig.signed_pdf_key
             ? `${base}/api/admin/file?id=${quote.id}&kind=signed`
             : null,
@@ -73,6 +75,8 @@ export const onRequestDelete: PagesFunction<Env> = async ({ env, request }) => {
     quote.admin_signature_key,
     sig?.signature_key,
     sig?.signed_pdf_key,
+    `quotes/${id}/work/stamped.pdf`,
+    `quotes/${id}/work/certificate.pdf`,
   ].filter((k): k is string => !!k);
   await Promise.all(keys.map((k) => env.FILES.delete(k).catch(() => {})));
 

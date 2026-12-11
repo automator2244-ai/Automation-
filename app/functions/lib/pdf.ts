@@ -8,9 +8,21 @@
 //  5. sets PDF metadata.
 // Runs inside the Cloudflare Worker using pdf-lib + fontkit (Heebo font) and
 // bidi-js for correct Hebrew right-to-left rendering.
-import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import {
+  PDFDocument,
+  PDFRef,
+  rgb,
+  pushGraphicsState,
+  popGraphicsState,
+  concatTransformationMatrix,
+  drawObject,
+  type PDFFont,
+  type PDFImage,
+  type PDFPage,
+} from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
-import { toVisual, sanitize, visualRuns } from "./rtl";
+import pako from "pako";
+import { toVisual, sanitize } from "./rtl";
 import type { PdfFonts } from "./fonts";
 import type { AuditEvent, FileType, SignatureField, SignMethod } from "../../shared/types";
 import { EVENT_LABELS, LEGAL_BASIS } from "../../shared/legal";
@@ -64,31 +76,83 @@ export interface SignedPdfInput {
   verifyUrl: string;
 }
 
+// Performance: pdf-lib compresses every stream with pako's default level (6,
+// "deflate_slow"), which was the single biggest CPU cost. Level 1 is several
+// times faster with only slightly larger files. Applied once per isolate.
+let fastDeflateInstalled = false;
+function installFastDeflate() {
+  if (fastDeflateInstalled) return;
+  const original = pako.deflate.bind(pako);
+  (pako as unknown as { deflate: typeof pako.deflate }).deflate = ((data: pako.Data, options?: pako.DeflateOptions) => {
+    const size = (data as { length?: number }).length ?? 0;
+    // Small streams (text, fonts, captions): a small window/hash makes zlib's
+    // per-call setup cheap. Large streams (images): normal window, level 1.
+    const tune: pako.DeflateOptions =
+      size < 32_768 ? { level: 1, windowBits: 12, memLevel: 4 } : { level: 1 };
+    return original(data, { ...options, ...tune });
+  }) as typeof pako.deflate;
+  fastDeflateInstalled = true;
+}
+
+// The signed PDF is produced in three small steps so that each fits inside
+// Cloudflare's free-plan CPU budget (they run as separate requests):
+//   stampDocument    -> the quote with both signatures + Document ID stamped
+//   buildCertificate -> the Certificate of Completion pages (text only)
+//   assemblePdf      -> merges both, places the signature images on the
+//                       certificate (re-using the stamped image objects) and
+//                       sets the metadata.
+// buildSignedPdf() runs all three at once (tests / local tools).
+export interface SignatureSlot {
+  who: "client" | "admin";
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface StampResult {
+  bytes: Uint8Array;
+  pageCount: number;
+  images: { client: string; admin: string | null }; // "objNum genNum"
+}
+export interface CertificateResult {
+  bytes: Uint8Array;
+  slots: SignatureSlot[];
+}
+
 export async function buildSignedPdf(input: SignedPdfInput): Promise<Uint8Array> {
-  const doc =
-    input.fileType === "pdf"
-      ? await PDFDocument.load(input.originalBytes)
-      : await imageToPdf(input.originalBytes);
+  const stamped = await stampDocument(input);
+  const certificate = await buildCertificate(input, stamped.pageCount);
+  return assemblePdf(stamped, certificate, input);
+}
+
+async function openOriginal(input: SignedPdfInput): Promise<PDFDocument> {
+  return input.fileType === "pdf" ? PDFDocument.load(input.originalBytes) : imageToPdf(input.originalBytes);
+}
+
+const refKey = (r: PDFRef) => `${r.objectNumber} ${r.generationNumber}`;
+
+// Step 1: signatures + captions + Document ID on the original pages.
+export async function stampDocument(input: SignedPdfInput): Promise<StampResult> {
+  installFastDeflate();
+  const doc = await openOriginal(input);
   doc.registerFontkit(fontkit);
-  const regular = await doc.embedFont(input.fonts.regular, { subset: true });
-  const bold = await doc.embedFont(input.fonts.bold, { subset: true });
+  const regular = useFastLayout(await doc.embedFont(input.fonts.regular, { subset: true }));
+  const pages = doc.getPages();
 
-  const originalPages = doc.getPages();
-  const originalPageCount = originalPages.length;
-
-  const clientImg = await doc.embedPng(input.client.png);
-  const adminImg = input.admin ? await doc.embedPng(input.admin.png) : null;
-
-  // 1+3. Signatures + captions.
-  if (input.admin && adminImg) {
-    stampSignature(originalPages, adminImg, input.admin.field, regular,
+  let adminRef: string | null = null;
+  if (input.admin) {
+    const adminImg = await doc.embedPng(input.admin.png);
+    adminRef = refKey(adminImg.ref);
+    stampSignature(pages, adminImg, input.admin.field, regular,
       `${input.senderName} · ${fmtIL(input.admin.signedAt ?? input.client.signedAt)}`);
   }
-  stampSignature(originalPages, clientImg, input.client.field, regular,
+  const clientImg = await doc.embedPng(input.client.png);
+  stampSignature(pages, clientImg, input.client.field, regular,
     `${input.client.name} · ${fmtIL(input.client.signedAt)}`);
 
-  // 2. Document ID on every original page (top-left, like an envelope ID).
-  for (const page of originalPages) {
+  // Document ID on every page (top-left, like an "envelope ID").
+  for (const page of pages) {
     const pw = page.getWidth();
     const ph = page.getHeight();
     const size = clamp(pw * 0.0105, 5.5, 9);
@@ -100,11 +164,54 @@ export async function buildSignedPdf(input: SignedPdfInput): Promise<Uint8Array>
       color: C.stamp,
     });
   }
+  // No object streams: keeps every object (incl. the images) addressable by
+  // its original reference when the file is re-opened in step 3.
+  const bytes = await doc.save({ useObjectStreams: false });
+  return { bytes, pageCount: pages.length, images: { client: refKey(clientImg.ref), admin: adminRef } };
+}
 
-  // 4. Certificate of Completion.
-  renderCertificate(doc, input, { regular, bold }, { clientImg, adminImg }, originalPageCount);
+// Step 2: the Certificate of Completion, as its own small PDF (text only).
+export async function buildCertificate(input: SignedPdfInput, originalPageCount: number): Promise<CertificateResult> {
+  installFastDeflate();
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const regular = useFastLayout(await doc.embedFont(input.fonts.regular, { subset: true }));
+  const bold = useFastLayout(await doc.embedFont(input.fonts.bold, { subset: true }));
+  const slots = renderCertificate(doc, input, { regular, bold }, originalPageCount);
+  return { bytes: await doc.save({ useObjectStreams: false }), slots };
+}
 
-  // 5. Metadata.
+// Step 3: append the certificate to the stamped document, place the signature
+// images on it and set metadata. Copying pages re-uses the already-compressed
+// streams, so this step is cheap.
+export async function assemblePdf(
+  stamped: Pick<StampResult, "bytes" | "images">,
+  certificate: CertificateResult,
+  input: Pick<SignedPdfInput, "title" | "senderName" | "documentId" | "originalSha256"> & {
+    client: Pick<SignerEvidence, "email" | "signedAt">;
+  },
+): Promise<Uint8Array> {
+  installFastDeflate();
+  const [doc, cert] = await Promise.all([PDFDocument.load(stamped.bytes), PDFDocument.load(certificate.bytes)]);
+  const copied = await doc.copyPages(cert, cert.getPageIndices());
+  for (const p of copied) doc.addPage(p);
+
+  for (const slot of certificate.slots) {
+    const key = slot.who === "client" ? stamped.images.client : stamped.images.admin;
+    const page = copied[slot.page];
+    if (!key || !page) continue;
+    const [num, gen] = key.split(" ").map(Number);
+    const ref = PDFRef.of(num, gen);
+    if (!doc.context.lookup(ref)) continue;
+    const name = page.node.newXObject("Sig", ref);
+    page.pushOperators(
+      pushGraphicsState(),
+      concatTransformationMatrix(slot.w, 0, 0, slot.h, slot.x, slot.y),
+      drawObject(name),
+      popGraphicsState(),
+    );
+  }
+
   doc.setTitle(sanitize(input.title) || "Signed document");
   doc.setAuthor(input.senderName);
   doc.setSubject(`Electronically signed document — Document ID ${input.documentId}`);
@@ -117,8 +224,15 @@ export async function buildSignedPdf(input: SignedPdfInput): Promise<Uint8Array>
   doc.setProducer("EZ.Path.AI eSign");
   doc.setCreationDate(new Date(input.client.signedAt));
   doc.setModificationDate(new Date(input.client.signedAt));
-
   return doc.save();
+}
+
+// Width/height straight from the PNG header (IHDR) — no decoding.
+function pngSize(png: Uint8Array): { width: number; height: number } {
+  const v = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const width = png.length > 24 ? v.getUint32(16) : 0;
+  const height = png.length > 24 ? v.getUint32(20) : 0;
+  return width > 0 && height > 0 ? { width, height } : { width: 3, height: 1 };
 }
 
 // ---------------------------------------------------------------------------
@@ -162,24 +276,49 @@ function stampSignature(
 }
 
 // Draw a logical-order (possibly Hebrew/mixed) string with correct RTL layout,
-// aligned to a right edge, a left edge or a center point. See visualRuns().
+// aligned to a right edge, a left edge or a center point. The string is
+// converted to visual order (bidi) and drawn as-is thanks to useFastLayout().
 function drawText(
   page: PDFPage,
   text: string,
   o: { right?: number; left?: number; center?: number; y: number; size: number; font: PDFFont; color: ReturnType<typeof rgb> },
 ) {
-  const runs = visualRuns(toVisual(text));
-  const widths = runs.map((r) => o.font.widthOfTextAtSize(r.measure, o.size));
-  const total = widths.reduce((a, b) => a + b, 0);
-  let x = o.right !== undefined ? o.right - total : o.center !== undefined ? o.center - total / 2 : (o.left ?? 0);
-  runs.forEach((r, i) => {
-    page.drawText(r.text, { x, y: o.y, size: o.size, font: o.font, color: o.color });
-    x += widths[i];
-  });
+  const v = toVisual(text);
+  const w = o.font.widthOfTextAtSize(v, o.size);
+  const x = o.right !== undefined ? o.right - w : o.center !== undefined ? o.center - w / 2 : (o.left ?? 0);
+  page.drawText(v, { x, y: o.y, size: o.size, font: o.font, color: o.color });
 }
 
+// Width does not depend on visual order, so measuring skips the bidi pass.
 function textWidth(font: PDFFont, text: string, size: number): number {
-  return visualRuns(toVisual(text)).reduce((a, r) => a + font.widthOfTextAtSize(r.measure, size), 0);
+  return font.widthOfTextAtSize(sanitize(text), size);
+}
+
+// Performance: pdf-lib lays out every string with fontkit's full OpenType
+// shaping engine (GSUB/GPOS), which costs ~100ms of CPU for a certificate —
+// far above Cloudflare's free-plan budget. Hebrew and Latin need no shaping
+// here (no ligatures/contextual forms), so replace layout with a direct
+// code point -> glyph lookup. pdf-lib only reads `.glyphs` (id/advanceWidth).
+// Side benefit: fontkit no longer reverses Hebrew strings on its own, so the
+// bidi-reordered visual string is drawn exactly as given.
+type FastFont = { glyphForCodePoint(cp: number): unknown; layout: (text: string) => { glyphs: unknown[] } };
+function useFastLayout(font: PDFFont): PDFFont {
+  const fk = (font as unknown as { embedder: { font: FastFont } }).embedder.font;
+  const cache = new Map<number, unknown>();
+  fk.layout = (text: string) => {
+    const glyphs: unknown[] = [];
+    for (const ch of text) {
+      const cp = ch.codePointAt(0) ?? 32;
+      let g = cache.get(cp);
+      if (!g) {
+        g = fk.glyphForCodePoint(cp);
+        cache.set(cp, g);
+      }
+      glyphs.push(g);
+    }
+    return { glyphs };
+  };
+  return font;
 }
 
 // ---------------------------------------------------------------------------
@@ -200,6 +339,7 @@ interface Fonts {
 }
 
 class CertWriter {
+  slots: SignatureSlot[] = [];
   page!: PDFPage;
   y = 0;
   pages: PDFPage[] = [];
@@ -336,7 +476,10 @@ class CertWriter {
     this.y -= 4;
   }
 
-  signatureRow(label: string, img: PDFImage, caption: string) {
+  // Draws the framed box and records where the signature image goes. The image
+  // itself is placed later (assemblePdf) by re-using the image object already
+  // embedded in the stamped document — no second PNG decode/compress.
+  signatureRow(label: string, who: "client" | "admin", dims: { width: number; height: number }, caption: string) {
     const boxW = 190;
     const boxH = 64;
     this.ensure(boxH + 24);
@@ -352,14 +495,16 @@ class CertWriter {
       borderColor: C.green200,
       borderWidth: 1,
     });
-    const scale = Math.min((boxW - 16) / img.width, (boxH - 12) / img.height);
-    const dw = img.width * scale;
-    const dh = img.height * scale;
-    this.page.drawImage(img, {
+    const scale = Math.min((boxW - 16) / dims.width, (boxH - 12) / dims.height);
+    const dw = dims.width * scale;
+    const dh = dims.height * scale;
+    this.slots.push({
+      who,
+      page: this.pages.length - 1,
       x: left + (boxW - dw) / 2,
       y: top - boxH + (boxH - dh) / 2,
-      width: dw,
-      height: dh,
+      w: dw,
+      h: dh,
     });
     this.y = top - boxH - 11;
     this.rtl(caption, VAL_R, this.y, 7.8, this.f.regular, C.muted);
@@ -471,9 +616,8 @@ function renderCertificate(
   doc: PDFDocument,
   input: SignedPdfInput,
   f: Fonts,
-  img: { clientImg: PDFImage; adminImg: PDFImage | null },
   originalPageCount: number,
-) {
+): SignatureSlot[] {
   const w = new CertWriter(doc, f, input.documentId);
   const c = input.client;
 
@@ -497,13 +641,13 @@ function renderCertificate(
   w.row("מועד החתימה", `${fmtIL(c.signedAt)} (שעון ישראל)`);
   w.row("כתובת IP", c.ip ?? "לא זמינה", { mono: true });
   w.row("מכשיר / דפדפן", c.userAgent ?? "לא זמין", { mono: true });
-  w.signatureRow("חתימת הלקוח", img.clientImg, `${c.name} · ${fmtIL(c.signedAt)}`);
+  w.signatureRow("חתימת הלקוח", "client", pngSize(c.png), `${c.name} · ${fmtIL(c.signedAt)}`);
 
-  if (input.admin && img.adminImg) {
+  if (input.admin) {
     w.section("חתימת השולח", "Sender signature", 170);
     w.row("חתם בשם", input.senderName, { strong: true });
     if (input.admin.signedAt) w.row("מועד חתימת השולח", `${fmtIL(input.admin.signedAt)} (שעון ישראל)`);
-    w.signatureRow("חתימת השולח", img.adminImg, input.senderName);
+    w.signatureRow("חתימת השולח", "admin", pngSize(input.admin.png), input.senderName);
   }
 
   w.section("היסטוריית אירועים", "Audit trail", 110);
@@ -532,6 +676,7 @@ function renderCertificate(
   );
 
   w.finish();
+  return w.slots;
 }
 
 // Keep the audit trail readable: collapse repeated "viewed" events.
@@ -570,8 +715,13 @@ function clamp(n: number, min: number, max: number): number {
 }
 
 // "11/12/2026 14:35:07" in Israel time (en-GB parts avoid RTL marks).
+// The formatter is created once — constructing Intl formatters is expensive.
+let ilFormatter: Intl.DateTimeFormat | null = null;
+const ilCache = new Map<string, string>();
 export function fmtIL(iso: string): string {
-  const parts = new Intl.DateTimeFormat("en-GB", {
+  const hit = ilCache.get(iso);
+  if (hit) return hit;
+  ilFormatter ??= new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Jerusalem",
     year: "numeric",
     month: "2-digit",
@@ -580,9 +730,13 @@ export function fmtIL(iso: string): string {
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
-  }).formatToParts(new Date(iso));
+  });
+  const parts = ilFormatter.formatToParts(new Date(iso));
   const g = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return `${g("day")}/${g("month")}/${g("year")} ${g("hour")}:${g("minute")}:${g("second")}`;
+  const out = `${g("day")}/${g("month")}/${g("year")} ${g("hour")}:${g("minute")}:${g("second")}`;
+  if (ilCache.size > 500) ilCache.clear();
+  ilCache.set(iso, out);
+  return out;
 }
 
 async function imageToPdf(imageBytes: Uint8Array): Promise<PDFDocument> {

@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS signatures (
   consent_text        TEXT,                  -- exact consent statement agreed to
   original_sha256     TEXT,                  -- hash of the document that was signed
   signed_sha256       TEXT,                  -- hash of the final signed PDF
+  finalize_lock       INTEGER,               -- epoch ms of the running completion step
+  delivered_at        TEXT,                  -- signed copy emailed to both parties
   FOREIGN KEY (quote_id) REFERENCES quotes(id)
 );
 

@@ -45,6 +45,8 @@ export interface SignatureRow {
   consent_text: string | null;
   original_sha256: string | null;
   signed_sha256: string | null;
+  finalize_lock: number | null;
+  delivered_at: string | null;
 }
 
 export interface VerificationRow {

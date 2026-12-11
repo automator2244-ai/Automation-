@@ -15,7 +15,7 @@
 | Cloudflare Pages Functions | שכבת השרת (API, חתימה, מייל) | ✅ 100K בקשות/יום |
 | Cloudflare D1 | מסד נתונים (הצעות, חתימות) | ✅ 5GB · **לא נרדם** |
 | Cloudflare R2 | אחסון קבצים (הצעות, חתימות, PDF חתום) | ✅ 10GB · **לא נרדם** |
-| Cloudflare Access | התחברות מאובטחת לאזור הניהול | ✅ עד 50 משתמשים |
+| סיסמת ניהול (ADMIN_PASSWORD) | התחברות מאובטחת לאזור הניהול | ✅ חינם |
 | Resend | שליחת מיילים | ✅ 3,000/חודש · 100/יום |
 
 ---
@@ -95,26 +95,38 @@ npx wrangler pages secret put RESEND_API_KEY
 
 ---
 
-## 6. הגנת אזור הניהול (Cloudflare Access)
+## 6. הגנת אזור הניהול (סיסמה)
 
-1. Cloudflare Dashboard → **Zero Trust** → Access → Applications → Add an application → **Self-hosted**.
-2. Application domain: `sign.ezpath-ai.com`, **Path:** `admin` (וגם יישום נוסף ל-`api/admin` — או path כללי שמכסה את שניהם).
-3. Policy: **Allow** רק למייל `automator2244@gmail.com` (Include → Emails → הכתובת).
-4. שיטת התחברות: One-time PIN (קוד חד-פעמי למייל) — לא צריך לנהל סיסמה.
-
-מאותו רגע, כניסה ל-`/admin` דורשת אימות זהות; הדף הציבורי `/s/<token>` נשאר פתוח ללקוחות.
+אזור הניהול (`/admin`, `/api/admin/*`) נעול בסיסמה:
+Cloudflare → Workers & Pages → `ezpath-sign` → Settings → Variables and secrets → Add → Type **Secret**, שם `ADMIN_PASSWORD`.
+ההתחברות יוצרת עוגייה חתומה (HMAC, HttpOnly, Secure, SameSite=Strict), עם הגבלת ניסיונות. מומלץ סיסמה של 12+ תווים.
 
 ---
 
-## 7. בדיקה מקצה-לקצה (Checklist)
+## 7. עדכוני מסד נתונים (migrations)
 
-- [ ] כניסה ל-`https://sign.ezpath-ai.com/admin` → מתבקש אימות Access → נכנס.
-- [ ] "הצעה חדשה" → העלאת PDF/תמונה → מיקום שדה החתימה → "צור קישור".
-- [ ] פתיחת הקישור בטלפון → הזנת מייל → צפייה → חתימה (ציור) → אישור.
-- [ ] הגיע מייל ל-`automator2244@gmail.com` עם ה-PDF החתום.
-- [ ] "שלח לי עותק" → הגיע מייל ללקוח.
-- [ ] רענון הקישור אחרי חתימה → "ההצעה כבר נחתמה" (נעילה).
-- [ ] המתנה של כמה ימים → הקישור עדיין נטען מיד (אין pause).
+כל שינוי מבנה נמצא ב-`migrations/` ומורץ פעם אחת על ה-D1 בענן (D1 → `ezpath-sign` → Console, או `npx wrangler d1 execute ezpath-sign --remote --file migrations/<file>`), **לפני** פריסת הקוד שתלוי בו:
+
+| קובץ | מה הוא מוסיף |
+|------|--------------|
+| `0001_admin_signature.sql` | משבצת וחתימת השולח |
+| `0002_legal_evidence.sql` | יומן אירועים, אימות אימייל (OTP), הגבלת קצב, טביעות אצבע וראיות |
+| `0003_staged_finalize.sql` | מעקב אחר הפקת המסמך החתום בשלבים ומשלוחו |
+
+התקנה חדשה מאפס: `schema.sql` כבר כולל הכל.
+
+---
+
+## 8. בדיקה מקצה-לקצה (Checklist)
+
+- [ ] כניסה ל-`https://sign.ezpath-ai.com/admin` → מסך סיסמה → נכנס.
+- [ ] "הצעה חדשה" → העלאת PDF/תמונה → מיקום שתי המשבצות → חתימה במשבצת שלך → "צור קישור".
+- [ ] פתיחת הקישור בטלפון → "חתום כאן" → שם מלא + אימייל → קוד מהמייל → חתימה → סימון ההצהרה → "אישור וחתימה".
+- [ ] מסך "המסמך נחתם בהצלחה" → תוך כמה שניות "עותק חתום… נשלח אל…".
+- [ ] הגיע מייל אליך ואל הלקוח עם PDF חתום הכולל תעודת השלמה.
+- [ ] העלאת ה-PDF החתום ל-`/verify` → "המסמך מקורי"; קובץ ששונה → לא נמצא.
+- [ ] רענון הקישור אחרי חתימה → "המסמך כבר נחתם" (נעילה).
+- [ ] בדף ההצעה בניהול: תיק ראיות + היסטוריית אירועים מלאה.
 
 ---
 
@@ -125,10 +137,10 @@ npm install
 cp .dev.vars.example .dev.vars      # אפשר להשאיר RESEND_API_KEY ריק — מיילים יירשמו לקונסול
 npm run db:init:local               # יוצר D1 מקומי
 npm run build
-npm run preview                     # מריץ על http://localhost:8788 עם DEV_MODE (עוקף Access)
+npm run preview                     # מריץ על http://localhost:8788 עם DEV_MODE
 ```
 
-ב-`DEV_MODE` אזור הניהול פתוח בלי Access (לבדיקות בלבד). בענן, Access הוא השער האמיתי.
+ב-`DEV_MODE` (מקומי בלבד) אזור הניהול פתוח בלי סיסמה, מיילים לא נשלחים וקוד האימות מוצג במסך. בענן `DEV_MODE` אינו מוגדר.
 
 ---
 
@@ -136,16 +148,25 @@ npm run preview                     # מריץ על http://localhost:8788 עם D
 
 ```
 app/
-├─ src/                     # ה-SPA (React + Vite), עברית RTL
-│  ├─ pages/                # Admin, AdminNew, AdminQuote, Sign
-│  ├─ components/           # QuoteViewer, SignaturePad, SignatureFieldPlacer, TopBar
-│  └─ lib/                  # api client, validation
-├─ functions/api/           # שכבת השרת (Pages Functions)
-│  ├─ admin/                # מוגן ע"י Access: quotes, quote, file
-│  ├─ s.ts, file.ts         # ציבורי (token): נתוני הצעה + קובץ
-│  ├─ sign.ts               # קליטת חתימה, יצירת PDF חתום, מייל לבעלים
-│  └─ send-copy.ts          # שליחת עותק ללקוח
-├─ shared/types.ts          # טיפוסים משותפים ל-client ול-server
-├─ schema.sql               # מבנה D1
-└─ wrangler.toml            # bindings ותצורה
+├─ src/                       # ה-SPA (React + Vite), עברית RTL
+│  ├─ pages/                  # Admin, AdminNew, AdminQuote (תיק ראיות), Sign, Verify
+│  ├─ components/             # QuoteViewer, SignaturePad, SignatureFieldPlacer, TopBar
+│  └─ lib/                    # api client, validation, format
+├─ functions/
+│  ├─ api/
+│  │  ├─ admin/               # מוגן בסיסמה: quotes, quote, file, finalize
+│  │  ├─ otp/send.ts, verify.ts  # אימות זהות בקוד חד-פעמי לאימייל
+│  │  ├─ sign.ts              # קליטת החתימה + ראיות + נעילה (בקשה קלה אחת)
+│  │  ├─ sign/finalize.ts     # הפקת המסמך החתום — שלב אחד בכל קריאה
+│  │  ├─ verify.ts            # אימות מקוריות ציבורי (SHA-256 / מזהה מסמך)
+│  │  └─ s.ts, file.ts, login.ts, logout.ts
+│  └─ lib/
+│     ├─ finalize.ts          # stamp → certificate → assemble → deliver
+│     ├─ pdf.ts               # הטבעת חתימות + תעודת השלמה (pdf-lib, Heebo, RTL)
+│     ├─ evidence.ts          # יומן אירועים, hashing, הגבלת קצב, OTP
+│     └─ email.ts, rtl.ts, fonts.ts, auth.ts, db.ts, util.ts
+├─ shared/                    # types.ts, legal.ts (נוסח ההצהרה ותוויות האירועים)
+├─ public/fonts/              # Heebo (מצומצם לעברית+לטינית) לכתיבת התעודה
+├─ migrations/, schema.sql    # מבנה D1
+└─ wrangler.toml              # bindings ותצורה
 ```

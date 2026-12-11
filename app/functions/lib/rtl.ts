@@ -5,7 +5,7 @@
 import bidiFactory from "bidi-js";
 
 const bidi = bidiFactory();
-const RTL_CHARS = /[֐-׿יִ-ﭏ]/;
+const RTL_CHARS = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
 
 export function hasRtl(text: string): boolean {
   return RTL_CHARS.test(text);
@@ -16,42 +16,10 @@ export function hasRtl(text: string): boolean {
 // (emoji, check marks…) is dropped so pdf-lib never renders "tofu" boxes.
 export function sanitize(text: string): string {
   return text
-    .replace(/[‎‏‪-‮⁦-⁩]/g, "") // bidi control marks
-    .replace(/[^ -~ -ÿ֐-׿‐-‧₪№]/g, "")
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "") // bidi control marks
+    .replace(/[^\u0020-\u007E\u00A0-\u00FF\u0590-\u05FF\u2010-\u2027\u20AA\u2116]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-// fontkit (used by pdf-lib for custom fonts) inspects the first "strong"
-// character of every string it lays out, and if that is Hebrew it reverses the
-// whole glyph run — digits and Latin included. To keep full control, callers
-// draw a visual-order line as a sequence of runs: pure-Hebrew runs are passed
-// pre-reversed (fontkit flips them back), everything else is passed as-is
-// (fontkit leaves runs without Hebrew letters in LTR order).
-const HEBREW_LETTER = /[֐-׿יִ-ﭏ]/;
-
-export interface VisualRun {
-  text: string; // what to hand to pdf-lib for this run
-  measure: string; // the run in visual order (for width calculation)
-}
-
-export function visualRuns(visual: string): VisualRun[] {
-  const runs: VisualRun[] = [];
-  let cur = "";
-  let curHeb = false;
-  const flush = () => {
-    if (!cur) return;
-    runs.push({ text: curHeb ? cur.split("").reverse().join("") : cur, measure: cur });
-    cur = "";
-  };
-  for (const ch of visual) {
-    const heb = HEBREW_LETTER.test(ch);
-    if (cur && heb !== curHeb) flush();
-    curHeb = heb;
-    cur += ch;
-  }
-  flush();
-  return runs;
 }
 
 // Convert a logical-order string into the visual order to draw left-to-right.

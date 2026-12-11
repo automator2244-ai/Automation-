@@ -75,7 +75,7 @@ export default function SignaturePad({ onDone, onCancel, initialName = "" }: Pro
   async function confirm() {
     if (tab === "draw") {
       if (!hasDrawn) return;
-      onDone(canvasRef.current!.toDataURL("image/png"), "draw");
+      onDone(compactSignature(canvasRef.current!), "draw");
     } else {
       const clean = name.trim();
       if (!clean) return;
@@ -172,5 +172,42 @@ async function typedNameToPng(name: string): Promise<string> {
     size -= 6;
   } while (size > 24);
   ctx.fillText(name, w / 2, h / 2);
-  return canvas.toDataURL("image/png");
+  return compactSignature(canvas);
+}
+
+// Trim empty margins around the ink and scale down to a sensible size, so
+// the stored signature is small, crisp and quick to embed in the signed PDF.
+const MAX_W = 480;
+const MAX_H = 160;
+function compactSignature(src: HTMLCanvasElement): string {
+  const ctx = src.getContext("2d")!;
+  const { width, height } = src;
+  const data = ctx.getImageData(0, 0, width, height).data;
+  let minX = width, minY = height, maxX = -1, maxY = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] > 8) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return src.toDataURL("image/png");
+  const pad = Math.round(Math.max(maxX - minX, maxY - minY) * 0.04) + 2;
+  minX = Math.max(minX - pad, 0);
+  minY = Math.max(minY - pad, 0);
+  maxX = Math.min(maxX + pad, width - 1);
+  maxY = Math.min(maxY + pad, height - 1);
+  const cw = maxX - minX + 1;
+  const ch = maxY - minY + 1;
+  const scale = Math.min(1, MAX_W / cw, MAX_H / ch);
+  const out = document.createElement("canvas");
+  out.width = Math.max(1, Math.round(cw * scale));
+  out.height = Math.max(1, Math.round(ch * scale));
+  const octx = out.getContext("2d")!;
+  octx.imageSmoothingQuality = "high";
+  octx.drawImage(src, minX, minY, cw, ch, 0, 0, out.width, out.height);
+  return out.toDataURL("image/png");
 }

@@ -3,10 +3,11 @@ import { useParams, Link } from "react-router-dom";
 import TopBar from "../components/TopBar";
 import QuoteViewer from "../components/QuoteViewer";
 import SignaturePad from "../components/SignaturePad";
-import { getPublicQuote, submitSignature, sendOtp, verifyOtp, ApiError } from "../lib/api";
+import { getPublicQuote, submitSignature, sendOtp, verifyOtp, finalizeSigned, ApiError } from "../lib/api";
 import type { PublicQuote, SignMethod, SignatureField, SubmitSignatureResult } from "../../shared/types";
 import { PRIVACY_NOTICE, LEGAL_BASIS } from "../../shared/legal";
 import { isEmail } from "../lib/validate";
+import { fmtIL } from "../lib/format";
 
 type Stage = "loading" | "view" | "done" | "already";
 
@@ -30,12 +31,23 @@ export default function Sign() {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SubmitSignatureResult | null>(null);
+  // Producing + emailing the signed PDF happens in small server steps after
+  // the signature itself is safely recorded.
+  const [delivery, setDelivery] = useState<"working" | "ok" | "delayed">("working");
+
+  function completeDocument() {
+    setDelivery("working");
+    finalizeSigned(token).then((ok) => setDelivery(ok ? "ok" : "delayed"));
+  }
 
   useEffect(() => {
     getPublicQuote(token)
       .then((q) => {
         setQuote(q);
         setStage(q.status === "signed" ? "already" : "view");
+        // Re-opening a signed link also resumes an unfinished completion
+        // (idempotent; does nothing when the document is already complete).
+        if (q.status === "signed") finalizeSigned(token).catch(() => {});
       })
       .catch(() => setError("ההצעה לא נמצאה או שהקישור אינו תקין"));
   }, [token]);
@@ -62,6 +74,7 @@ export default function Sign() {
       });
       setResult(res);
       setStage("done");
+      completeDocument();
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && /נחתם/.test(e.message)) {
         setStage("already");
@@ -117,11 +130,35 @@ export default function Sign() {
         <div className="card" style={{ maxWidth: 480, width: "100%", textAlign: "center" }}>
           <div className="success-mark">✓</div>
           <h1 style={{ margin: "10px 0 6px" }}>המסמך נחתם בהצלחה</h1>
-          <p className="muted" style={{ marginBottom: 18 }}>
-            תודה {identity?.name}! עותק חתום של המסמך, כולל תעודת השלמת חתימה, נשלח אל
-            <br />
-            <b dir="ltr">{result.emailedTo}</b>
-          </p>
+          {delivery === "working" && (
+            <div className="delivery-status working" role="status">
+              <span className="spinner small" />
+              <span>
+                מפיקים את המסמך החתום ותעודת ההשלמה ושולחים אותם אליך…
+                <br />
+                <small className="muted">זה לוקח כמה שניות</small>
+              </span>
+            </div>
+          )}
+          {delivery === "ok" && (
+            <p className="muted" style={{ marginBottom: 18 }}>
+              תודה {identity?.name}! עותק חתום של המסמך, כולל תעודת השלמת חתימה, נשלח אל
+              <br />
+              <b dir="ltr">{result.emailedTo}</b>
+            </p>
+          )}
+          {delivery === "delayed" && (
+            <div className="delivery-status delayed" role="status">
+              <span>
+                החתימה שלך נשמרה ותקפה. הפקת העותק החתום מתעכבת מעט — הוא יישלח אל{" "}
+                <b dir="ltr">{result.emailedTo}</b> בהקדם.
+                <br />
+                <button className="btn ghost small" onClick={completeDocument} style={{ marginTop: 8 }}>
+                  נסו שוב עכשיו
+                </button>
+              </span>
+            </div>
+          )}
           <div className="evidence-box">
             <div>
               <span className="muted">מזהה מסמך</span>
@@ -129,7 +166,7 @@ export default function Sign() {
             </div>
             <div>
               <span className="muted">מועד החתימה</span>
-              <b>{new Date(result.signedAt).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}</b>
+              <b dir="ltr">{fmtIL(result.signedAt)}</b>
             </div>
           </div>
           <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>

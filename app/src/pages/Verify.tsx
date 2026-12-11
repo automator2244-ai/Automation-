@@ -3,6 +3,7 @@ import TopBar from "../components/TopBar";
 import { verifyDocument, sha256OfFile } from "../lib/api";
 import type { VerifyDocumentResult } from "../../shared/types";
 import { LEGAL_BASIS } from "../../shared/legal";
+import { fmtIL } from "../lib/format";
 
 type Outcome =
   | { kind: "authentic"; r: VerifyDocumentResult; hash: string }
@@ -179,7 +180,7 @@ function ResultCard({
               {r.emailVerified && <span className="pill signed" style={{ marginInlineStart: 6 }}>אימייל מאומת</span>}
             </dd>
             <dt>מועד החתימה</dt>
-            <dd>{r.signedAt ? new Date(r.signedAt).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" }) : "—"}</dd>
+            <dd dir="ltr" style={{ textAlign: "start" }}>{fmtIL(r.signedAt)}</dd>
             {r.signedSha256 && (
               <>
                 <dt>טביעת אצבע (SHA-256)</dt>

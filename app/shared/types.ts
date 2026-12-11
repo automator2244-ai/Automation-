@@ -95,6 +95,16 @@ export interface SubmitSignatureResult {
   emailedTo: string; // masked
 }
 
+// The signed PDF + certificate are completed in small steps after signing
+// (see functions/lib/finalize.ts). The client calls /api/sign/finalize until
+// `done` is true.
+export type FinalizeStage = "stamp" | "certificate" | "assemble" | "deliver" | "done";
+export interface FinalizeResult {
+  done: boolean;
+  stage: FinalizeStage; // the stage that will run next ("done" when complete)
+  busy?: boolean; // another request is running a step right now
+}
+
 // ---- public authenticity check ----
 export interface VerifyDocumentResult {
   found: boolean;

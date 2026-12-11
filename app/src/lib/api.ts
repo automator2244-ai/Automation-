@@ -12,6 +12,7 @@ import type {
   VerifyOtpResult,
   VerifyDocumentResult,
   AuditEvent,
+  FinalizeResult,
 } from "../../shared/types";
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
@@ -120,6 +121,8 @@ export interface QuoteDetail {
     consentText: string | null;
     originalSha256: string | null;
     signedSha256: string | null;
+    completed: boolean; // signed PDF + certificate produced
+    deliveredAt: string | null; // signed copy emailed to both parties
     signedPdfUrl: string | null;
   } | null;
 }
@@ -139,6 +142,45 @@ export async function getPublicQuote(token: string): Promise<PublicQuote> {
 
 export function submitSignature(payload: SubmitSignaturePayload): Promise<SubmitSignatureResult> {
   return postJson<SubmitSignatureResult>("/api/sign", payload);
+}
+
+// After signing, the signed PDF + certificate are produced in small server
+// steps. Calls the step endpoint until done (with retries/backoff). Returns
+// true when the document is complete and delivered.
+export async function runFinalize(
+  step: () => Promise<FinalizeResult>,
+  onProgress?: (r: FinalizeResult) => void,
+  maxCalls = 14,
+): Promise<boolean> {
+  let failures = 0;
+  for (let i = 0; i < maxCalls; i++) {
+    try {
+      const r = await step();
+      onProgress?.(r);
+      if (r.done) return true;
+      if (r.busy) await sleep(1200);
+      failures = 0;
+    } catch {
+      failures++;
+      if (failures >= 4) return false;
+      await sleep(800 * failures);
+    }
+  }
+  return false;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function finalizeSigned(token: string): Promise<boolean> {
+  return runFinalize(() => postJson<FinalizeResult>("/api/sign/finalize", { token }));
+}
+
+export function adminFinalize(id: string, onProgress?: (r: FinalizeResult) => void): Promise<boolean> {
+  return runFinalize(() => postJson<FinalizeResult>("/api/admin/finalize", { id }), onProgress);
+}
+
+export function adminResend(id: string): Promise<{ ok: true }> {
+  return postJson<{ ok: true }>("/api/admin/finalize", { id, action: "resend" });
 }
 
 // ---- identity verification (one-time email code) ----

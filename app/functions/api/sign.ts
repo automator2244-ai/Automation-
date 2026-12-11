@@ -1,17 +1,16 @@
 // POST /api/sign  -> legally-documented signature.
 // Requires a fresh email verification (verifyToken from /api/otp/verify) and
-// explicit consent. Verifies the original document's integrity, builds the
-// signed PDF + Certificate of Completion, stores fingerprints and evidence,
-// locks the quote, and emails the signed copy to BOTH the owner and the
-// signer's verified address. Public (token-gated) endpoint.
+// explicit consent. Verifies the original document's integrity, stores the
+// signature image and all evidence, and locks the quote — atomically, in one
+// light request. The signed PDF + Certificate of Completion are then produced
+// by /api/sign/finalize in small steps (see lib/finalize.ts), which also
+// emails the signed copy to BOTH the owner and the signer's verified address.
+// Public (token-gated) endpoint.
 import type { Env } from "../lib/util";
-import { json, apiError, uuid, nowIso, dataUrlToBytes, baseUrl } from "../lib/util";
+import { json, apiError, uuid, nowIso, dataUrlToBytes } from "../lib/util";
 import { getQuoteByToken, getSignatureByQuoteId } from "../lib/db";
 import type { VerificationRow } from "../lib/db";
-import { buildSignedPdf } from "../lib/pdf";
-import { loadFonts } from "../lib/fonts";
-import { clientMeta, logEvent, listEvents, sha256Hex, bytesToBase64 } from "../lib/evidence";
-import { sendEmail, ownerSignedHtml, signerCopyHtml } from "../lib/email";
+import { clientMeta, logEvent, sha256Hex } from "../lib/evidence";
 import { CONSENT_TEXT, CONSENT_VERSION, maskEmail } from "../../shared/legal";
 import type { SubmitSignaturePayload, SubmitSignatureResult } from "../../shared/types";
 
@@ -87,137 +86,46 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
       return apiError("בדיקת שלמות המסמך נכשלה — לא ניתן לחתום", 409);
     }
 
-    // ---- admin (sender) signature, if any ----
-    let admin = null;
-    if (quote.admin_signature_key && quote.admin_sig_x != null) {
-      const obj = await env.FILES.get(quote.admin_signature_key);
-      if (obj) {
-        admin = {
-          png: new Uint8Array(await obj.arrayBuffer()),
-          field: {
-            page: quote.admin_sig_page ?? 1,
-            x: quote.admin_sig_x,
-            y: quote.admin_sig_y as number,
-            w: quote.admin_sig_w as number,
-            h: quote.admin_sig_h as number,
-          },
-          signedAt: quote.admin_signed_at ?? quote.created_at,
-        };
-      }
-    }
-
-    // ---- audit trail up to and including this signature ----
-    const events = await listEvents(env, quote.id);
-    events.push({ event: "signed", at: signedAt, ip: meta.ip, userAgent: meta.userAgent, detail: null });
-
-    const base = baseUrl(env, request);
-    const verifyUrl = `${base}/verify`;
-    const signedPdf = await buildSignedPdf({
-      originalBytes,
-      fileType: quote.file_type,
-      fonts: await loadFonts(env, request),
-      documentId: quote.id,
-      title: quote.title,
-      originalSha256,
-      senderName: env.MAIL_FROM_NAME || "EZ.Path.AI",
-      client: {
-        png: sigBytes,
-        field: { page: quote.sig_page, x: quote.sig_x, y: quote.sig_y, w: quote.sig_w, h: quote.sig_h },
-        name: signerName,
-        email: signerEmail,
-        method: body.method,
-        signedAt,
-        emailVerifiedAt: verification.verified_at,
-        ip: meta.ip,
-        userAgent: meta.userAgent,
-      },
-      admin,
-      events,
-      consentText: CONSENT_TEXT,
-      consentVersion: CONSENT_VERSION,
-      verifyUrl,
-    });
-    const signedSha256 = await sha256Hex(signedPdf);
-
-    // ---- store files ----
+    // ---- store the signature image ----
     const signatureKey = `signatures/${quote.id}/signature.png`;
-    const signedPdfKey = `quotes/${quote.id}/signed.pdf`;
     await env.FILES.put(signatureKey, sigBytes, { httpMetadata: { contentType: "image/png" } });
-    await env.FILES.put(signedPdfKey, signedPdf, { httpMetadata: { contentType: "application/pdf" } });
 
-    // ---- lock the quote atomically, then record the evidence ----
-    const lock = await env.DB.prepare(
-      "UPDATE quotes SET status = 'signed', original_sha256 = ? WHERE id = ? AND status != 'signed'",
-    )
-      .bind(originalSha256, quote.id)
-      .run();
-    if (!lock.meta.changes) {
-      await release();
-      return apiError("המסמך כבר נחתם", 409);
-    }
-
-    await env.DB.prepare(
-      `INSERT INTO signatures
-        (id, quote_id, signer_email, signer_name, method, signature_key, signed_pdf_key, signed_at,
-         signer_ip, user_agent, client_wants_copy, email_verified_at, verification_method, consent_text,
-         original_sha256, signed_sha256)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'email-otp', ?, ?, ?)`,
-    )
-      .bind(
+    // ---- lock the quote and record the evidence in ONE transaction ----
+    // The INSERT only happens if this request is the one that flipped the
+    // quote to 'signed' (changes() = 1), so a quote can never end up signed
+    // without its evidence, nor signed twice.
+    const [, inserted] = await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE quotes SET status = 'signed', original_sha256 = ? WHERE id = ? AND status != 'signed'",
+      ).bind(originalSha256, quote.id),
+      env.DB.prepare(
+        `INSERT INTO signatures
+          (id, quote_id, signer_email, signer_name, method, signature_key, signed_pdf_key, signed_at,
+           signer_ip, user_agent, client_wants_copy, email_verified_at, verification_method, consent_text,
+           original_sha256, signed_sha256)
+         SELECT ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 1, ?, 'email-otp', ?, ?, NULL
+         WHERE changes() = 1`,
+      ).bind(
         uuid(),
         quote.id,
         signerEmail,
         signerName,
         body.method,
         signatureKey,
-        signedPdfKey,
         signedAt,
         meta.ip,
         meta.userAgent,
         verification.verified_at,
         `[${CONSENT_VERSION}] ${CONSENT_TEXT}`,
         originalSha256,
-        signedSha256,
-      )
-      .run();
+      ),
+    ]);
+    if (!inserted.meta.changes) {
+      await release();
+      return apiError("המסמך כבר נחתם", 409);
+    }
 
     await logEvent(env, quote.id, "signed", meta, `${signerName} <${maskEmail(signerEmail)}>`, signedAt);
-
-    // ---- deliver the signed copy to both parties ----
-    const pdfBase64 = bytesToBase64(signedPdf);
-    const attachment = [{ filename: `${safeFileName(quote.title)} - חתום.pdf`, content: pdfBase64 }];
-    await Promise.all([
-      sendEmail(env, {
-        to: quote.notify_email,
-        subject: `✅ נחתמה הצעת מחיר: ${quote.title}`,
-        html: ownerSignedHtml({
-          title: quote.title,
-          signerName,
-          signerEmail,
-          signedAt,
-          ip: meta.ip,
-          documentId: quote.id,
-          verifyUrl,
-        }),
-        attachments: attachment,
-      })
-        .then(() => logEvent(env, quote.id, "email_owner", null, maskEmail(quote.notify_email)))
-        .catch((err) => {
-          console.error("owner email failed", err);
-          return logEvent(env, quote.id, "email_failed", null, `owner: ${String(err).slice(0, 180)}`);
-        }),
-      sendEmail(env, {
-        to: signerEmail,
-        subject: `המסמך החתום שלך: ${quote.title}`,
-        html: signerCopyHtml({ title: quote.title, signerName, signedAt, documentId: quote.id, verifyUrl }),
-        attachments: attachment,
-      })
-        .then(() => logEvent(env, quote.id, "email_signer", null, maskEmail(signerEmail)))
-        .catch((err) => {
-          console.error("signer email failed", err);
-          return logEvent(env, quote.id, "email_failed", null, `signer: ${String(err).slice(0, 180)}`);
-        }),
-    ]);
 
     const result: SubmitSignatureResult = {
       ok: true,
@@ -235,8 +143,4 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
 
 function isPng(b: Uint8Array): boolean {
   return b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
-}
-
-function safeFileName(title: string): string {
-  return title.replace(/[^\p{L}\p{N}\-_ ]/gu, "").trim().slice(0, 60) || "signed-quote";
 }
