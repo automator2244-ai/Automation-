@@ -28,8 +28,8 @@ export default function AdminNew() {
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.type !== "application/pdf" && !f.type.startsWith("image/")) {
-      setError("יש להעלות PDF או תמונה בלבד");
+    if (!["application/pdf", "image/png", "image/jpeg"].includes(f.type)) {
+      setError("יש להעלות PDF או תמונה (PNG / JPG) בלבד");
       return;
     }
     setError(null);
@@ -63,7 +63,7 @@ export default function AdminNew() {
 
   function whatsapp(url: string) {
     const msg = `שלום, מצורפת הצעת מחיר לחתימה דיגיטלית:\n${url}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
   }
 
   if (result) {
@@ -116,7 +116,7 @@ export default function AdminNew() {
           </div>
           <div className="field" style={{ marginBottom: 0 }}>
             <label>קובץ ההצעה (PDF או תמונה)</label>
-            <input type="file" accept="application/pdf,image/*" onChange={onPick} />
+            <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={onPick} />
           </div>
         </div>
 

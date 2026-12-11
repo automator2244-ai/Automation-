@@ -43,7 +43,7 @@ export default function QuoteViewer({ fileUrl, fileType, renderOverlay, onReady,
           onPageCount?.(1);
         } else {
           const buf = await (await fetch(fileUrl)).arrayBuffer();
-          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          const pdf = await pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise;
           const out: PageImage[] = [];
           for (let n = 1; n <= pdf.numPages; n++) {
             const page = await pdf.getPage(n);

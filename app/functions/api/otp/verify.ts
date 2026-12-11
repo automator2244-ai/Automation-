@@ -32,19 +32,23 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     .first<VerificationRow>();
   if (!row) return apiError("הקוד לא נמצא. בקשו קוד חדש.", 404);
 
-  // Idempotent: already verified and not yet used.
-  if (row.verified_at && row.verify_token && !row.used_at) {
-    const result: VerifyOtpResult = { ok: true, verifyToken: row.verify_token };
-    return json(result);
-  }
   if (row.used_at) return apiError("הקוד כבר נוצל. בקשו קוד חדש.", 410);
-  if (Date.now() > Date.parse(row.expires_at)) return apiError("תוקף הקוד פג. בקשו קוד חדש.", 410);
-  if (row.attempts >= MAX_ATTEMPTS) return apiError("יותר מדי ניסיונות שגויים. בקשו קוד חדש.", 429);
+  if (!row.verified_at && Date.now() > Date.parse(row.expires_at)) {
+    return apiError("תוקף הקוד פג. בקשו קוד חדש.", 410);
+  }
+
+  // Count the attempt atomically BEFORE checking the code, so parallel
+  // requests cannot exceed MAX_ATTEMPTS guesses per code.
+  const attempt = await env.DB.prepare(
+    "UPDATE email_verifications SET attempts = attempts + 1 WHERE id = ? AND attempts < ?",
+  )
+    .bind(row.id, MAX_ATTEMPTS)
+    .run();
+  if (!attempt.meta.changes) return apiError("יותר מדי ניסיונות שגויים. בקשו קוד חדש.", 429);
 
   const meta = clientMeta(request);
   const expected = await otpHash(quote.id, row.id, code);
   if (!timingSafeEqual(expected, row.code_hash)) {
-    await env.DB.prepare("UPDATE email_verifications SET attempts = attempts + 1 WHERE id = ?").bind(row.id).run();
     await logEvent(env, quote.id, "otp_failed", meta, maskEmail(row.email));
     const left = MAX_ATTEMPTS - (row.attempts + 1);
     return json(
@@ -53,12 +57,29 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     );
   }
 
-  const verifyToken = randomToken(32);
+  // Correct code for an already-verified (unused) code: idempotent.
+  if (row.verified_at && row.verify_token) {
+    const again: VerifyOtpResult = { ok: true, verifyToken: row.verify_token };
+    return json(again);
+  }
+
+  let verifyToken = randomToken(32);
   const verifiedAt = nowIso();
-  await env.DB.prepare("UPDATE email_verifications SET verified_at = ?, verify_token = ? WHERE id = ?")
+  const set = await env.DB.prepare(
+    "UPDATE email_verifications SET verified_at = ?, verify_token = ? WHERE id = ? AND verified_at IS NULL",
+  )
     .bind(verifiedAt, verifyToken, row.id)
     .run();
-  await logEvent(env, quote.id, "otp_verified", meta, `${row.signer_name} <${maskEmail(row.email)}>`, verifiedAt);
+  if (!set.meta.changes) {
+    // A parallel request verified it first; return that token.
+    const cur = await env.DB.prepare("SELECT verify_token FROM email_verifications WHERE id = ?")
+      .bind(row.id)
+      .first<{ verify_token: string | null }>();
+    if (!cur?.verify_token) return apiError("האימות נכשל. נסו שוב.", 409);
+    verifyToken = cur.verify_token;
+  } else {
+    await logEvent(env, quote.id, "otp_verified", meta, `${row.signer_name} <${maskEmail(row.email)}>`, verifiedAt);
+  }
 
   const result: VerifyOtpResult = { ok: true, verifyToken };
   return json(result);

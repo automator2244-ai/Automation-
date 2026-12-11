@@ -11,6 +11,7 @@ import { json, apiError, uuid, nowIso, dataUrlToBytes } from "../lib/util";
 import { getQuoteByToken, getSignatureByQuoteId } from "../lib/db";
 import type { VerificationRow } from "../lib/db";
 import { clientMeta, logEvent, sha256Hex } from "../lib/evidence";
+import { isPng } from "../lib/security";
 import { CONSENT_TEXT, CONSENT_VERSION, maskEmail } from "../../shared/legal";
 import type { SubmitSignaturePayload, SubmitSignatureResult } from "../../shared/types";
 
@@ -29,7 +30,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
   if (body.consent !== true) return apiError("נדרש אישור הצהרת החותם");
   if (body.consentVersion !== CONSENT_VERSION) return apiError("נוסח ההצהרה עודכן — רעננו את הדף", 409);
   if (body.method !== "draw" && body.method !== "type") return apiError("invalid method");
-  if (!body.signatureDataUrl?.startsWith("data:image/png")) return apiError("invalid signature");
+  if (
+    typeof body.signatureDataUrl !== "string" ||
+    !body.signatureDataUrl.startsWith("data:image/png") ||
+    body.signatureDataUrl.length > MAX_SIGNATURE_BYTES * 1.4
+  ) {
+    return apiError("invalid signature");
+  }
+  if (typeof body.token !== "string" || typeof body.verifyToken !== "string") return apiError("invalid body");
 
   const quote = await getQuoteByToken(env, body.token);
   if (!quote) return apiError("not found", 404);
@@ -140,7 +148,3 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     return apiError("אירעה שגיאה בשמירת החתימה. נסו שוב.", 500);
   }
 };
-
-function isPng(b: Uint8Array): boolean {
-  return b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
-}

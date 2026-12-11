@@ -35,7 +35,7 @@ export async function sendEmail(env: Env, args: SendArgs): Promise<void> {
     body: JSON.stringify({
       from: `${env.MAIL_FROM_NAME} <${env.MAIL_FROM}>`,
       to: Array.isArray(args.to) ? args.to : [args.to],
-      subject: args.subject,
+      subject: args.subject.replace(/[\r\n\t]+/g, " "),
       html: args.html,
       attachments: args.attachments,
     }),

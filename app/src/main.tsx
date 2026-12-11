@@ -7,6 +7,7 @@ import AdminNew from "./pages/AdminNew";
 import AdminQuote from "./pages/AdminQuote";
 import Sign from "./pages/Sign";
 import Verify from "./pages/Verify";
+import Privacy from "./pages/Privacy";
 import AuthGate from "./components/AuthGate";
 
 const router = createBrowserRouter([
@@ -16,6 +17,7 @@ const router = createBrowserRouter([
   { path: "/admin/q/:id", element: <AuthGate><AdminQuote /></AuthGate> },
   { path: "/s/:token", element: <Sign /> },
   { path: "/verify", element: <Verify /> },
+  { path: "/privacy", element: <Privacy /> },
   { path: "*", element: <Navigate to="/admin" replace /> },
 ]);
 

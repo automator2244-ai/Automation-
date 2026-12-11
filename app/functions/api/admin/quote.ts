@@ -69,22 +69,38 @@ export const onRequestDelete: PagesFunction<Env> = async ({ env, request }) => {
 
   const sig = await getSignatureByQuoteId(env, id);
 
-  // Remove all stored files for this quote (best-effort).
-  const keys = [
-    quote.file_key,
-    quote.admin_signature_key,
-    sig?.signature_key,
-    sig?.signed_pdf_key,
-    `quotes/${id}/work/stamped.pdf`,
-    `quotes/${id}/work/certificate.pdf`,
-  ].filter((k): k is string => !!k);
-  await Promise.all(keys.map((k) => env.FILES.delete(k).catch(() => {})));
+  // Remove all stored files for this quote (best-effort): the known keys plus
+  // anything else under its folders (e.g. leftovers of an interrupted step).
+  const keys = new Set(
+    [
+      quote.file_key,
+      quote.admin_signature_key,
+      sig?.signature_key,
+      sig?.signed_pdf_key,
+      `quotes/${id}/work/stamped.pdf`,
+      `quotes/${id}/work/certificate.pdf`,
+    ].filter((k): k is string => !!k),
+  );
+  for (const prefix of [`quotes/${id}/`, `signatures/${id}/`]) {
+    try {
+      const listed = await env.FILES.list({ prefix });
+      for (const o of listed.objects) keys.add(o.key);
+    } catch {
+      /* best-effort */
+    }
+  }
+  await Promise.all([...keys].map((k) => env.FILES.delete(k).catch(() => {})));
 
   await env.DB.batch([
     env.DB.prepare("DELETE FROM signatures WHERE quote_id = ?").bind(id),
     env.DB.prepare("DELETE FROM audit_events WHERE quote_id = ?").bind(id),
     env.DB.prepare("DELETE FROM email_verifications WHERE quote_id = ?").bind(id),
     env.DB.prepare("DELETE FROM quotes WHERE id = ?").bind(id),
+    env.DB.prepare("DELETE FROM rate_limits WHERE key IN (?, ?, ?)").bind(
+      `otp-quote:${id}`,
+      `otp-quote-day:${id}`,
+      `finalize:${id}`,
+    ),
   ]);
 
   return json({ ok: true });

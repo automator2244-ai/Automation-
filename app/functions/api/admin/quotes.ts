@@ -5,7 +5,11 @@ import type { Env } from "../../lib/util";
 import { json, apiError, uuid, randomToken, nowIso, baseUrl, dataUrlToBytes } from "../../lib/util";
 import type { QuoteRow } from "../../lib/db";
 import { clientMeta, logEvent, sha256Hex } from "../../lib/evidence";
-import type { QuoteSummary, SignatureField, FileType, CreateQuoteResult } from "../../../shared/types";
+import type { QuoteSummary, SignatureField, CreateQuoteResult } from "../../../shared/types";
+import { sniffFile, isPng, cleanText } from "../../lib/security";
+
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_SIGNATURE_BYTES = 1_500_000;
 
 export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const { results } = await env.DB.prepare(
@@ -35,11 +39,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
 export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
   const form = await request.formData();
   const fileEntry = form.get("file");
-  const title = String(form.get("title") ?? "").trim();
+  const title = cleanText(String(form.get("title") ?? ""), 150);
   const fieldRaw = String(form.get("field") ?? "");
   const adminFieldRaw = String(form.get("adminField") ?? "");
   const adminSignatureDataUrl = String(form.get("adminSignatureDataUrl") ?? "");
-  const adminMethod = String(form.get("adminMethod") ?? "");
+  const adminMethod = form.get("adminMethod") === "type" ? "type" : "draw";
 
   // In the Workers runtime an uploaded file is a File/Blob; a text field is a
   // string. Guard on the string case, then treat the rest as a Blob.
@@ -47,10 +51,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
   const file = fileEntry as unknown as Blob;
   if (!title) return apiError("missing title");
 
-  const validField = (f: unknown): f is SignatureField =>
-    !!f &&
-    typeof f === "object" &&
-    ["x", "y", "w", "h"].every((k) => typeof (f as Record<string, unknown>)[k] === "number");
+  // Box position as fractions of the page (0..1) on a real page number.
+  const validField = (f: unknown): f is SignatureField => {
+    if (!f || typeof f !== "object") return false;
+    const r = f as Record<string, unknown>;
+    const num = (k: string) => typeof r[k] === "number" && Number.isFinite(r[k] as number);
+    if (!["x", "y", "w", "h"].every(num)) return false;
+    const { x, y, w, h } = r as unknown as SignatureField;
+    if (r.page !== undefined && !(Number.isInteger(r.page) && (r.page as number) >= 1 && (r.page as number) <= 1000)) {
+      return false;
+    }
+    return x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 1.01 && y + h <= 1.01;
+  };
 
   let field: SignatureField;
   try {
@@ -71,31 +83,39 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     }
   }
 
-  const fileType: FileType = file.type === "application/pdf" ? "pdf" : "image";
-  if (fileType === "image" && !file.type.startsWith("image/")) {
-    return apiError("unsupported file type");
-  }
+  if (file.size > MAX_FILE_BYTES) return apiError("הקובץ גדול מדי (עד 20MB)");
+  const fileBytes = new Uint8Array(await file.arrayBuffer());
+  // Trust the file's content, not its claimed type: PDF, PNG or JPEG only.
+  const sniffed = sniffFile(fileBytes);
+  if (!sniffed) return apiError("סוג קובץ לא נתמך — יש להעלות PDF, PNG או JPG");
+  const fileType = sniffed.fileType;
 
   const id = uuid();
   const token = randomToken();
   const createdAt = nowIso();
-  const ext = fileType === "pdf" ? "pdf" : (file.type.split("/")[1] || "png");
-  const fileKey = `quotes/${id}/original.${ext}`;
+  const fileKey = `quotes/${id}/original.${sniffed.ext}`;
 
-  if (file.size > 20 * 1024 * 1024) return apiError("הקובץ גדול מדי (עד 20MB)");
-  const fileBytes = new Uint8Array(await file.arrayBuffer());
   // Digital fingerprint of the original, re-checked at signing time.
   const originalSha256 = await sha256Hex(fileBytes);
+
+  let adminSigBytes: Uint8Array | null = null;
+  if (adminField && adminSignatureDataUrl) {
+    if (!adminSignatureDataUrl.startsWith("data:image/png") || adminSignatureDataUrl.length > MAX_SIGNATURE_BYTES * 1.4) {
+      return apiError("invalid admin signature");
+    }
+    adminSigBytes = dataUrlToBytes(adminSignatureDataUrl).bytes;
+    if (!isPng(adminSigBytes) || adminSigBytes.length > MAX_SIGNATURE_BYTES) return apiError("invalid admin signature");
+  }
+
   await env.FILES.put(fileKey, fileBytes, {
-    httpMetadata: { contentType: file.type },
+    httpMetadata: { contentType: sniffed.contentType },
   });
 
   // Store the admin's own signature (if they signed their box now).
   let adminSignatureKey: string | null = null;
-  if (adminField && adminSignatureDataUrl.startsWith("data:image/")) {
-    const { bytes } = dataUrlToBytes(adminSignatureDataUrl);
+  if (adminSigBytes) {
     adminSignatureKey = `quotes/${id}/admin-signature.png`;
-    await env.FILES.put(adminSignatureKey, bytes, { httpMetadata: { contentType: "image/png" } });
+    await env.FILES.put(adminSignatureKey, adminSigBytes, { httpMetadata: { contentType: "image/png" } });
   }
 
   await env.DB.prepare(
@@ -122,7 +142,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
       adminField ? adminField.w : null,
       adminField ? adminField.h : null,
       adminSignatureKey,
-      adminSignatureKey ? adminMethod || "draw" : null,
+      adminSignatureKey ? adminMethod : null,
       env.NOTIFY_EMAIL,
       createdAt,
       originalSha256,

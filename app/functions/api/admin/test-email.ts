@@ -1,14 +1,16 @@
 // GET /api/admin/test-email  (admin-gated) — diagnostic.
 // Attempts a real send to NOTIFY_EMAIL and returns the exact Resend response,
-// so misconfigurations surface with their real error message.
+// so misconfigurations surface with their real error message. Rate-limited;
+// never reveals any part of the API key.
 import type { Env } from "../../lib/util";
-import { json, resendApiKey } from "../../lib/util";
+import { json, apiError, resendApiKey } from "../../lib/util";
+import { rateLimit } from "../../lib/evidence";
 
 export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
+  if (!(await rateLimit(env, "test-email", 5, 3600))) return apiError("יותר מדי בדיקות. נסו שוב בעוד שעה.", 429);
   const apiKey = resendApiKey(env);
   const info = {
     hasResendKey: !!apiKey,
-    keyPrefix: apiKey ? apiKey.slice(0, 3) : null,
     mailFrom: env.MAIL_FROM,
     mailFromName: env.MAIL_FROM_NAME,
     notifyEmail: env.NOTIFY_EMAIL,

@@ -20,6 +20,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
 
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
-  headers.set("cache-control", "private, max-age=300");
+  headers.set("cache-control", "private, no-store");
   return new Response(obj.body, { headers });
 };

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import TopBar from "../components/TopBar";
 import { verifyDocument, sha256OfFile } from "../lib/api";
@@ -142,7 +143,7 @@ export default function Verify() {
         )}
 
         <p className="legal-footnote">
-          מערכת החתימות של EZ.Path.AI · חתימה אלקטרונית מאובטחת בהתאם ל{LEGAL_BASIS}
+          מערכת החתימות של EZ.Path.AI · חתימה אלקטרונית בהתאם ל{LEGAL_BASIS} · <Link to="/privacy">פרטיות</Link>
         </p>
       </div>
     </>

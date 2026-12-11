@@ -260,8 +260,9 @@ export default function Sign() {
         {error && !sig && <div className="error" style={{ marginTop: 10 }}>{error}</div>}
 
         <p className="legal-footnote">
-          חתימה אלקטרונית מאובטחת · זהות החותם מאומתת בקוד חד-פעמי · כל פעולה מתועדת ·{" "}
-          {LEGAL_BASIS} · מזהה מסמך <span dir="ltr">{quote.documentId}</span>
+          חתימה אלקטרונית · זהות החותם מאומתת בקוד חד-פעמי · כל פעולה מתועדת ·{" "}
+          {LEGAL_BASIS} · מזהה מסמך <span dir="ltr">{quote.documentId}</span> ·{" "}
+          <Link to="/privacy">פרטיות</Link>
         </p>
       </div>
 
@@ -401,7 +402,10 @@ function IdentitySheet({
         {phase === "details" ? (
           <>
             <p className="muted" style={{ textAlign: "center", fontSize: 14, marginBottom: 16 }}>
-              {PRIVACY_NOTICE}
+              {PRIVACY_NOTICE}{" "}
+              <a href="/privacy" target="_blank" rel="noopener">
+                מדיניות הפרטיות
+              </a>
             </p>
             <div className="field">
               <label>שם מלא</label>

@@ -8,6 +8,7 @@ import { clientMeta, logEvent, rateLimit, generateOtp, otpHash } from "../../lib
 import { sendEmail, otpHtml } from "../../lib/email";
 import { maskEmail } from "../../../shared/legal";
 import type { SendOtpPayload, SendOtpResult } from "../../../shared/types";
+import { isDev, cleanText } from "../../lib/security";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_S = 45;
@@ -20,9 +21,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     return apiError("invalid body");
   }
 
-  const email = (body.email ?? "").trim().toLowerCase();
-  const name = (body.name ?? "").replace(/\s+/g, " ").trim();
-  if (!body.token) return apiError("missing token");
+  const email = String(body.email ?? "").trim().toLowerCase();
+  const name = cleanText(String(body.name ?? ""), 200);
+  if (!body.token || typeof body.token !== "string") return apiError("missing token");
   if (!isValidEmail(email) || email.length > 254) return apiError("כתובת אימייל לא תקינה");
   if (name.length < 3 || name.length > 80 || !name.includes(" ")) {
     return apiError("נא להזין שם מלא (שם פרטי ושם משפחה)");
@@ -54,6 +55,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
   if (meta.ip && !(await rateLimit(env, `otp-ip:${meta.ip}`, 15, 3600))) {
     return apiError("יותר מדי בקשות קוד. נסו שוב בעוד שעה.", 429);
   }
+  // Daily caps: stop anyone holding a link from mass-mailing codes, and keep
+  // the free email quota (100/day) for real signers and signed copies.
+  if (
+    !(await rateLimit(env, `otp-quote-day:${quote.id}`, 20, 86400)) ||
+    !(await rateLimit(env, "otp-all-day", 60, 86400))
+  ) {
+    return apiError("הגענו למכסת קודי האימות להיום. נסו שוב מחר או פנו לשולח המסמך.", 429);
+  }
+
+  await purgeStale(env);
 
   const id = uuid();
   const code = generateOtp();
@@ -88,7 +99,24 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     maskedEmail: maskEmail(email),
     expiresAt,
     resendAfterSeconds: RESEND_COOLDOWN_S,
-    ...(env.DEV_MODE ? { devCode: code } : {}),
+    ...(isDev(env, request) ? { devCode: code } : {}),
   };
   return json(result);
 };
+
+// Data minimisation: drop rate-limit windows older than two days and code
+// requests that never led to a signature after 30 days (they hold a name,
+// email and IP). Verifications used for a signature are kept as evidence.
+async function purgeStale(env: Env): Promise<void> {
+  try {
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(Math.floor(now / 1000) - 2 * 86400),
+      env.DB.prepare("DELETE FROM email_verifications WHERE used_at IS NULL AND created_at < ?").bind(
+        new Date(now - 30 * 86400 * 1000).toISOString(),
+      ),
+    ]);
+  } catch (err) {
+    console.error("purge failed", err);
+  }
+}

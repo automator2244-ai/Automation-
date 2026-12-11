@@ -18,7 +18,11 @@ export default function Admin() {
   const navigate = useNavigate();
 
   async function remove(q: QuoteSummary) {
-    if (!window.confirm(`למחוק את ההצעה "${q.title}"? הפעולה בלתי הפיכה.`)) return;
+    const warning =
+      q.status === "signed"
+        ? `למחוק את ההצעה החתומה "${q.title}"?\nהמחיקה תמחק גם את המסמך החתום ואת כל הראיות לחתימה (יומן, טביעות אצבע). מומלץ לשמור קודם עותק של ה-PDF החתום. הפעולה בלתי הפיכה.`
+        : `למחוק את ההצעה "${q.title}"? הפעולה בלתי הפיכה.`;
+    if (!window.confirm(warning)) return;
     setRemoving(q.id);
     try {
       await deleteQuote(q.id);
@@ -48,7 +52,7 @@ export default function Admin() {
 
   function whatsapp(q: QuoteSummary) {
     const msg = `שלום, מצורפת הצעת מחיר לחתימה דיגיטלית:\n${q.signUrl}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
   }
 
   return (
