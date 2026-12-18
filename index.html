@@ -376,6 +376,9 @@ button,input,select,textarea{font:inherit}
 .direct dt{font-size:var(--text-sm);color:var(--color-field-muted)}
 .direct dd{margin-top:var(--space-2xs);font-size:var(--text-lg);font-weight:700}
 .direct a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:0.2em}
+.form-note{margin-top:var(--space-md);font-size:var(--text-sm);color:var(--color-field-muted);text-align:center}
+.form-note a,.footer__legal a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:0.2em}
+.form-note a:hover,.footer__legal a:hover{color:var(--color-field-ink)}
 .direct a:hover{color:var(--color-accent)}
 .contact__form{grid-column:7 / span 6}
 .field{display:grid;gap:var(--space-xs);margin-bottom:var(--space-lg)}
@@ -874,6 +877,7 @@ button,input,select,textarea{font:inherit}
         <button type="submit" class="btn" id="submitBtn">
           <span id="submitText">שלחו, ואחזור לתאם פגישה</span>
         </button>
+        <p class="form-note">הפרטים משמשים רק כדי לחזור אליכם. <a href="privacy.html">מדיניות פרטיות</a></p>
       </form>
       <div class="form-msg success" id="successMsg" role="status">
         <p>תודה! קיבלתי את הפרטים ואחזור אליכם לתאם את הפגישה.</p>
@@ -898,6 +902,7 @@ button,input,select,textarea{font:inherit}
     </dl>
     <div class="footer__legal">
       <p>EZ.Path.AI הוא שם מסחרי של EZPATH.AI, עוסק זעיר. כתובת: אור עולם 12, פדואל. טלפון: 055-271-6456</p>
+      <p><a href="privacy.html">מדיניות פרטיות</a> · <a href="accessibility.html">הצהרת נגישות</a></p>
       <p>© 2026 EZ.Path.AI. כל הזכויות שמורות</p>
     </div>
   </div>
