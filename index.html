@@ -338,12 +338,8 @@ button,input,select,textarea{font:inherit}
 .about__photo{grid-column:1 / span 5;margin:0}
 .about__photo img{inline-size:100%;max-inline-size:500px;aspect-ratio:1;object-fit:cover;border-radius:var(--radius-card)}
 .about__body{grid-column:7 / span 6}
-.about__role{margin-top:var(--space-xs);color:var(--color-ink-2);font-weight:500}
 .about__body .lead{margin-top:var(--space-md)}
-.about__text{margin-top:var(--space-md);color:var(--color-ink-2);text-wrap:pretty}
-.about__list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xl) var(--gap-columns);margin-top:var(--space-2xl)}
-.about__item{padding-top:var(--space-md);border-top:1px solid var(--color-rule)}
-.about__item p{margin-top:var(--space-xs);color:var(--color-ink-2)}
+.about__text{margin-top:var(--space-md);font-size:var(--text-lead);line-height:1.5;max-width:52ch;color:var(--color-ink-2);text-wrap:pretty}
 
 /* ============ HOW ============ */
 .how{padding-block:var(--section-gap)}
@@ -476,7 +472,7 @@ button,input,select,textarea{font:inherit}
 @media (max-width:40rem){
   :root{--gutter:16px;--section-gap-s:56px;--section-gap:72px;--section-gap-l:96px;--gap-columns:16px;--nav-h:60px}
   .wordmark{font-size:1.125rem}
-  .svc-list,.about__list,.steps{grid-template-columns:minmax(0,1fr)}
+  .svc-list,.steps{grid-template-columns:minmax(0,1fr)}
   .tools__rows div{grid-template-columns:minmax(0,1fr)}
   .footer__legal{flex-direction:column}
 }
@@ -756,27 +752,9 @@ button,input,select,textarea{font:inherit}
     </figure>
     <div class="about__body">
       <h2>נעים מאוד, אני בניה</h2>
-      <p class="about__role">מייסד EZ.Path.AI. יועץ אוטומציה עסקית ובונה סוכני AI.</p>
-      <p class="lead">הבינה המלאכותית פתחה לעסקים עולם שלם של אפשרויות. להפוך אותה לכלי שעובד בשבילכם ביום יום, זה כבר סיפור אחר. בדיוק שם אני נכנס.</p>
-      <p class="about__text">ב-EZ.Path.AI אני לומד לעומק איך העסק שלכם עובד, ובונה את הפתרון שמתאים לו: מאוטומציה אחת ועד מערכת שלמה. התוצאה היא עבודה מסודרת יותר עם פחות טעויות, וזמן שמתפנה לעבודה המקצועית, לפיתוח העסק ולחיים שמחוץ לו.</p>
-      <div class="about__list">
-        <div class="about__item">
-          <h3>קודם מקשיב, אחר כך בונה</h3>
-          <p>לפני שבונים משהו, אני לומד איך נראה אצלכם יום עבודה ומה באמת מעכב אתכם.</p>
-        </div>
-        <div class="about__item">
-          <h3>בלי סיבוכים</h3>
-          <p>מערכות פשוטות שתוכלו להפעיל לבד או עם הצוות, עם הדרכה אישית וסרטוני הדרכה. אם אוטומציה אחת קטנה פותרת את הבעיה, זה מה שתקבלו.</p>
-        </div>
-        <div class="about__item">
-          <h3>איתכם גם אחרי ההשקה</h3>
-          <p>העלייה לאוויר היא לא הסוף. אני מוודא שהכל עובד כמו שצריך, ונשאר זמין לכל תקלה, שאלה או שדרוג.</p>
-        </div>
-        <div class="about__item">
-          <h3>אומר לכם את האמת</h3>
-          <p>אני לוקח פרויקט רק אם יש ערך אמיתי באוטומציה שלו. לא אגבה כסף על משהו שאני לא מאמין בו.</p>
-        </div>
-      </div>
+      <p class="lead">האמת היא שה-AI פתח לעסקים עולם שלם של אפשרויות, אבל להפוך אותו למשהו שבאמת עובד בשבילכם ביום יום, זה כבר סיפור אחר. ופה אני נכנס.</p>
+      <p class="about__text">ב-EZ.Path.AI אני קודם כל לומד איך העסק שלכם עובד, ורק אז בונה. לפעמים זו אוטומציה אחת קטנה, לפעמים מערכת שלמה, ואחרי שהכל עולה אני עדיין כאן.</p>
+      <p class="about__text">ואני אגיד את האמת, אם אני לא רואה ערך אמיתי באוטומציה, אני לא אקח את הפרויקט.</p>
     </div>
   </div>
 </section>
